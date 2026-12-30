@@ -1,0 +1,1112 @@
+/* Trollvakt – spillmotor. Ingen DOM, ingen avhengigheter. All tilstand er ren JSON (game.s),
+   så den kan lagres, testes i Node og brukes i en hvilken som helst app.
+   Posisjoner er i ruter: rute (3,4) har sentrum i x=3, y=4. */
+(function (root, make) {
+  const api = make();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.TrollvaktEngine = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  const COLS = 9, ROWS = 12, STEP = 1 / 60, SUN_NEED = 45, SUN_TIME = 4;
+
+  // ---------- Deler som kan slås av hver for seg ----------
+  // En app kan slå av deler med mount-valget features, for eksempel { hero: false, cards: false }.
+  const ON = {
+    waves: true,      // egne bølger for hvert brett (av: de samme bølgene overalt)
+    foes: true,       // lege, dele, skjold, skygge og grave (av: byttes ut med vanlige fiender)
+    bosses: true,     // sjefer som tilkaller, lammer tårn eller løper
+    hero: true,       // helten som flyttes med et trykk
+    match: true,      // rett tårn mot rett fiende betyr mer (GOOD)
+    crowd: true,      // større og lengre bølger, der hver fiende gir mindre
+    heroes: true,     // fem helter å velge mellom, med hver sin XP
+    kits: true,       // hver helt har sine egne krefter (av: soldater, nedslag og stans for alle)
+    path: true,       // varige oppgraderinger av helten, med talenter
+    dig: true,        // helten kan fjerne trær og steiner og få gull for det
+    powers: true,     // soldater og nedslag
+    plan: true,       // bygging mens spillet står på pause (brukes av view.js)
+    stars: true,      // 1 til 3 stjerner per brett
+    challenges: true, // frivillige utfordringer på fullførte brett
+    cards: true,      // ett av tre kort hver femte bølge
+    info: true,       // fiendeinfo og forklaring etter tap (brukes av view.js)
+    // Resten er bare utseende
+    grow: true,       // tårn som ser annerledes ut på nivå 3, 5 og for hver spesialisering
+    juice: true,      // blink og rykk ved treff, dødsanimasjoner, ekstra for sjefer
+    moods: true,      // morgen, kveld, natt, tåke, regn og snø på brettene
+    spread: true,     // fiendene går litt spredt på veien
+    alive: true       // bølger, vind, røyk og skyer i tegneseriestilen
+  };
+
+  // ---------- Tall som er greie å justere ----------
+  // Rollene er de samme i alle temaer. Navn og tekst ligger i text.js.
+  const TOWERS = {
+    bue:   { cost: 50,  range: 2.6, rate: 1.6,  dmg: 9,  air: true,  ground: true, speed: 11 },
+    stein: { cost: 90,  range: 2.9, rate: 0.5,  dmg: 27, air: false, ground: true, speed: 5.5, splash: 0.95 },
+    frost: { cost: 70,  range: 2.1, rate: 0.95, dmg: 5,  air: true,  ground: true, speed: 8, splash: 0.75, slow: 0.5, slowT: 1.7 },
+    gift:  { cost: 80,  range: 2.3, rate: 0.8,  dmg: 9,  air: true,  ground: true, speed: 7, dot: 4 },
+    lyn:   { cost: 140, range: 2.4, rate: 0.8,  dmg: 21, air: true,  ground: true, chain: 3, pierce: true },
+    snipe: { cost: 120, range: 4.4, rate: 0.4,  dmg: 48, air: true,  ground: true, speed: 20 },
+    ild:   { cost: 110, range: 1.5, rate: 1.5,  dmg: 10, air: false, ground: true, pulse: true },
+    horn:  { cost: 100, range: 1.6, rate: 0,    dmg: 0,  boost: 0.2 }
+  };
+  // Nivå 4 krever at spilleren velger spesialisering a eller b, og valget varer ut spillet.
+  const SPEC_LV = 3, ELEMENTS = ['frost', 'gift', 'lyn', 'ild'];
+  const SPECS = {
+    bue:   { a: s => { s.multi = 3; s.dmg *= 0.6; },         b: s => { s.pierce = true; s.dmg *= 1.35; } },
+    stein: { a: s => { s.splash *= 1.45; },                  b: s => { s.stun = 0.6; } },
+    frost: { a: s => { s.slow = 0.3; s.slowT = 2.4; },       b: s => { s.dmg *= 3.5; } },
+    gift:  { a: s => { s.splash = 0.9; },                    b: s => { s.dmg *= 1.2; s.acid = true; } },
+    lyn:   { a: s => { s.chain += 3; },                      b: s => { s.dmg *= 1.5; } },
+    snipe: { a: s => { s.big = 1.8; },                       b: s => { s.rate *= 1.5; } },
+    ild:   { a: s => { s.range += 0.6; },                    b: s => { s.dmg *= 1.45; } },
+    horn:  { a: s => { s.haste = 0.2; },                     b: s => { s.income = 14; } }
+  };
+  const LEVELS = [ { dmg: 1, cost: 0 }, { dmg: 1.85, cost: 0.8 }, { dmg: 3.1, cost: 1.2 }, { dmg: 4.8, cost: 1.7 }, { dmg: 7.4, cost: 2.5 }, { dmg: 11.2, cost: 3.6 } ];
+  const FOES = {
+    smaa:  { hp: 32,  speed: 1.0,  gold: 5,  armor: 0, hurt: 1, size: 0.30 },
+    varg:  { hp: 24,  speed: 1.85, gold: 5,  armor: 0, hurt: 1, size: 0.30 },
+    ravn:  { hp: 30,  speed: 0.85, gold: 6,  armor: 0, hurt: 1, size: 0.28, air: true },
+    berg:  { hp: 115, speed: 0.65, gold: 12, armor: 5, hurt: 2, size: 0.42 },
+    konge: { hp: 1000, speed: 0.48, gold: 120, armor: 5, hurt: 10, size: 0.62 },
+    lege:  { hp: 60,  speed: 0.8,  gold: 12, armor: 0, hurt: 1, size: 0.30 },              // helbreder andre i nærheten
+    dele:  { hp: 90,  speed: 0.72, gold: 8,  armor: 0, hurt: 2, size: 0.40 },              // blir til to små
+    unge:  { hp: 22,  speed: 1.3,  gold: 2,  armor: 0, hurt: 1, size: 0.22 },              // det «dele» blir til
+    skjold:{ hp: 58,  speed: 0.85, gold: 11, armor: 2, hurt: 1, size: 0.34 },              // skjoldet stopper de første treffene
+    skygge:{ hp: 42,  speed: 1.05, gold: 10, armor: 0, hurt: 1, size: 0.30 },              // synes bare på kort hold
+    grave: { hp: 62,  speed: 0.95, gold: 10, armor: 2, hurt: 1, size: 0.32 }               // graver seg forbi tårn
+  };
+  // Tårnene som virker godt mot hver fiende gjør mer skade på den. De harde fiendene (TOUGH) tar mindre skade av de andre tårnene.
+  const GOOD = { smaa: ['stein', 'ild'], varg: ['frost', 'ild'], ravn: ['bue', 'snipe'], berg: ['gift', 'lyn'], lege: ['bue', 'snipe'], konge: ['snipe', 'gift', 'lyn'], dele: ['stein', 'ild'], unge: ['stein', 'ild'], skjold: ['bue', 'gift'], skygge: ['frost', 'lyn'], grave: ['frost', 'gift'] };
+  const TOUGH = ['berg', 'konge', 'skjold', 'dele', 'grave'], MATCH = { good: 1.5, bad: 0.6 };
+  const matchOf = (tower, foe) => !ON.match || !TOWERS[tower] || !GOOD[foe] ? 1 : GOOD[foe].includes(tower) ? MATCH.good : TOUGH.includes(foe) ? MATCH.bad : 1;
+  const HEAL_R = 1.5, SEE_R = 1.5, SHIELD_HITS = 6, DIG = { cycle: 5, under: 1.5, speed: 1.4 };
+  // Heltens egen vei: hvert poeng gir litt av én egenskap. Hvert 5. poeng er et heltenivå, hvert 10. gir et talent (w, g eller c).
+  // Det er 60 mulige poeng og bare plass til 50, så man må velge.
+  const PATH = { stats: { dmg: 0.08, hp: 0.1, rate: 0.04, move: 0.04 }, each: 15, max: 50, level: 5, talent: 10 };
+  const heroPts = b => b ? Object.keys(PATH.stats).reduce((a, k) => a + (b[k] || 0), 0) : 0, heroLevel = b => 1 + Math.floor(heroPts(b) / PATH.level);
+  const heroCost = b => { const n = heroPts(b); return n >= PATH.max ? 0 : Math.round(7 * Math.pow(1.065, n)); };
+  const heroSpent = b => { let a = 0; for (let n = 0; n < heroPts(b); n++) a += Math.round(7 * Math.pow(1.065, n)); return a; };
+  const talentsOpen = b => ON.path ? Math.floor(heroPts(b) / PATH.talent) : 0;
+  const heroWay = b => { const n = {}; let top = ''; for (const w of b && b.t || []) { n[w] = (n[w] || 0) + 1; if (!top || n[w] >= n[top]) top = w; } return top; }; // veien det er valgt flest talenter fra
+  // Trær (T) og steiner (S) helten kan rydde: sekunder med arbeid mens bølgen går, og gullet det gir
+  const DIGS = { T: { time: 6, gold: 12 }, S: { time: 10, gold: 25 } };
+  // Heltene. open: brettet spilleren må ha nådd. far: slåss på avstand. hold: fiender den holder igjen. wait: ladetid for angrepet spilleren utløser selv.
+  // Hver helt har egne talenter (tre veier, w g c, og fem trinn), se pk(helt, trinn, vei) i create.
+  const HEROES = {
+    kriger:  { open: 1,  speed: 2.4, range: 1.55, rate: 1.1,  dmg: 13,  hp: 110, hold: 1, wait: 40 },
+    skytter: { open: 5,  speed: 2.6, range: 3.2,  rate: 1.05, dmg: 15,  hp: 65,  hold: 0, wait: 35, far: 1 },
+    magiker: { open: 12, speed: 2.2, range: 2.7,  rate: 0.6,  dmg: 5.5,  hp: 70,  hold: 0, wait: 45, far: 1, splash: 0.95 },
+    bygger:  { open: 20, speed: 2.3, range: 1.4,  rate: 0.9,  dmg: 13,  hp: 120, hold: 1, wait: 38, aura: 2.2 },
+    aander:  { open: 30, speed: 2.2, range: 2.2,  rate: 0.8,  dmg: 22,  hp: 75,  hold: 0, wait: 40, far: 1, cap: 5 }
+  };
+  const heroOpen = (p, id) => ON.heroes ? roundOpen(p) || openTo(p) + 1 >= HEROES[id].open : id === 'kriger';
+  // XP til helten: halvparten av det tårnene får. Hver helt har sin egen pott.
+  const heroXp = g => Math.ceil(g / 2);
+  const HERO = { speed: 2.4, range: 1.55, rate: 1.1, dmg: 13, grow: 1.22, hp: 110, top: 10, rest: 12 };
+  // Kreftene. aim: hva spilleren trykker på (road, spot, foe, tower), uten aim virker den med en gang.
+  const POWERS = {
+    men:    { wait: 45, aim: 'road', time: 14, hp: 70 },              // soldater som sperrer veien
+    hit:    { wait: 40, aim: 'spot', r: 1.2, fall: 0.55 },            // nedslag (bare når kits er av)
+    leap:   { wait: 34, aim: 'spot', r: 1.3, fly: 0.4 },              // helten hopper og lammer der han lander
+    net:    { wait: 34, aim: 'road', r: 0.8, time: 20, n: 14, hold: 4, more: 0.35, dmg: 0.2 }, // felle som holder fast de første
+    mark:   { wait: 26, aim: 'foe', r: 1.6, time: 10, more: 0.5, n: 4 }, // opptil fire fiender tar mer skade, og merket hopper videre
+    fire:   { wait: 40, aim: 'spot', r: 1.2, fall: 0.55, time: 5 },   // nedslag som brenner etterpå
+    portal: { wait: 42, aim: 'spot', r: 1.2, back: 4 },               // sender en gruppe tilbake
+    wall:   { wait: 42, aim: 'road', time: 20, hp: 900 },             // sperring som må slås ned
+    over:   { wait: 32, aim: 'tower', r: 1, time: 8 },                // ett tårn skyter dobbelt så fort
+    curse:  { wait: 34, aim: 'spot', r: 1.5, time: 8, more: 0.2 },    // de som faller, reiser seg som hjelpere
+    soul:   { wait: 28, r: 1.2 }                                      // hjelperne eksploderer
+  };
+  // Heltenes krefter: sun er den som lades av falne fiender, men og hit er de to neste knappene.
+  // sun: freeze (alle står), eye (tårnene når lenger), storm (lyn), roll (stein som ruller mot fienden), fear (alle snur)
+  const KITS = {
+    kriger:  { sun: 'freeze', men: 'men',   hit: 'leap' },
+    skytter: { sun: 'eye',    men: 'net',   hit: 'mark' },
+    magiker: { sun: 'storm',  men: 'fire',  hit: 'portal' },
+    bygger:  { sun: 'roll',   men: 'wall',  hit: 'over' },
+    aander:  { sun: 'fear',   men: 'curse', hit: 'soul' }
+  }, OLDKIT = { sun: 'freeze', men: 'men', hit: 'hit' };
+  // more: så mye mer skade alle fiender tar mens den første kraften virker
+  const SUNS = { freeze: { more: 0.5 }, eye: { more: 0.2, range: 1.35, haste: 0.8 }, storm: { more: 0.2, every: 0.3 }, roll: { more: 0.2, speed: 5 }, fear: { more: 0.35, back: 0.6 } };
+  // Utfordringer: hvor mye mer XP hver av dem gir. De kan kombineres.
+  const CHALLENGES = { life: 1, few: 0.5, low: 0.6, hard: 0.7 };
+  // Kort. Tårnkortene lages per tårn (t_bue osv.). r_ er de vanskelige kortene, som gir mer XP.
+  const CARDS = ['rate', 'range', 'gold', 'cheap', 'life', 'slow', 'armor', 'boss', 'hero', 'power', 'income'], RISKS = ['r_hp', 'r_speed', 'r_gold'], RISK_XP = 0.3;
+  // Brettenes eget preg. list går i ring: 'type:andel type:andel'. boss: slow, call (tilkaller), stun (lammer tårn), rush (løper), all.
+  const MOOD = {
+    dalen:    { tag: 'calm',   boss: 'slow', list: ['smaa', 'smaa', 'varg', 'smaa:2 varg:1', 'berg:1 smaa:1', 'ravn', 'smaa', 'varg:1 smaa:1', 'berg:1 ravn:1', 'smaa'] },
+    enga:     { tag: 'swarm',  boss: 'slow', list: ['smaa', 'smaa', 'smaa:2 varg:1', 'smaa', 'ravn:1 smaa:2', 'smaa', 'berg:1 smaa:2', 'smaa'] },
+    fjellet:  { tag: 'fast',   boss: 'rush', list: ['varg', 'smaa', 'varg', 'varg:2 ravn:1', 'berg', 'varg'] },
+    skogen:   { tag: 'heal',   boss: 'call', list: ['smaa', 'varg', 'smaa:4 lege:1', 'berg', 'varg:3 lege:1', 'ravn', 'berg:3 lege:1'] },
+    elva:     { tag: 'air',    boss: 'rush', list: ['smaa', 'ravn', 'varg:1 ravn:1', 'berg', 'ravn', 'smaa:2 ravn:1', 'ravn:4 lege:1'] },
+    kysten:   { tag: 'split',  boss: 'call', list: ['smaa', 'dele', 'varg', 'dele:2 ravn:1', 'berg', 'dele:3 lege:1'] },
+    krysset:  { tag: 'heavy',  boss: 'stun', list: ['berg', 'smaa', 'berg:3 lege:1', 'varg', 'berg', 'ravn', 'berg:2 dele:1'] },
+    kanalen:  { tag: 'shield', boss: 'call', list: ['smaa', 'skjold', 'varg', 'skjold:2 berg:1', 'ravn', 'skjold:3 lege:1', 'dele'] },
+    fjorden:  { tag: 'mixed',  boss: 'rush', list: ['smaa', 'varg', 'ravn', 'berg', 'dele', 'varg:3 lege:1', 'skjold'] },
+    spiralen: { tag: 'ghost',  boss: 'stun', list: ['varg', 'skygge', 'berg', 'skygge:2 smaa:1', 'ravn', 'skygge:3 lege:1', 'skjold', 'dele'] },
+    tvilling: { tag: 'swarm',  boss: 'call', list: ['smaa', 'dele', 'smaa:2 skygge:1', 'dele:3 lege:1', 'varg', 'smaa', 'ravn'] },
+    ruinene:  { tag: 'dig',    boss: 'rush', list: ['smaa', 'grave', 'berg', 'grave:2 varg:1', 'ravn', 'grave:2 skjold:1', 'skygge'] },
+    myra:     { tag: 'air',    boss: 'stun', list: ['ravn', 'skygge', 'ravn:2 varg:1', 'berg:3 lege:1', 'ravn', 'skygge:1 grave:1', 'dele'] },
+    passet:   { tag: 'heavy',  boss: 'call', list: ['berg', 'skjold', 'berg:2 skjold:1', 'varg', 'berg:4 lege:1', 'dele', 'grave'] },
+    sjoene:   { tag: 'fast',   boss: 'rush', list: ['varg', 'grave', 'varg:2 skygge:1', 'skjold', 'varg:4 lege:1', 'ravn', 'berg'] },
+    porten:   { tag: 'all',    boss: 'all',  list: ['smaa:1 berg:1', 'varg:1 ravn:1', 'dele:3 lege:1', 'skjold:1 skygge:1', 'grave:1 berg:1', 'ravn:1 skygge:1', 'varg:1 grave:1', 'berg:4 lege:1'] },
+    bekken: { tag: 'swarm', boss: 'slow', list: ['smaa', 'varg:1 smaa:2', 'dele', 'smaa', 'ravn', 'smaa:4 lege:1', 'berg'] },
+    lunden: { tag: 'heal', boss: 'call', list: ['smaa:3 lege:1', 'varg', 'berg:3 lege:1', 'skjold', 'ravn', 'varg:4 lege:1', 'dele'] },
+    broen: { tag: 'shield', boss: 'rush', list: ['skjold', 'varg', 'skjold:3 lege:1', 'ravn', 'skjold:1 berg:1', 'smaa', 'grave'] },
+    taarnet: { tag: 'heavy', boss: 'slow', list: ['berg', 'smaa', 'berg:2 skjold:1', 'ravn', 'dele', 'berg:4 lege:1', 'skygge'] },
+    sletta: { tag: 'fast', boss: 'rush', list: ['varg', 'smaa', 'varg:3 skygge:1', 'ravn', 'varg:1 grave:1', 'berg', 'varg:4 lege:1'] },
+    kleiva: { tag: 'heavy', boss: 'stun', list: ['berg', 'dele', 'varg', 'berg:2 dele:1', 'ravn', 'skjold', 'berg:3 grave:1'] },
+    tunet: { tag: 'ghost', boss: 'call', list: ['skygge', 'smaa', 'skygge:3 lege:1', 'berg', 'skygge:1 varg:1', 'ravn', 'dele'] },
+    gaffelen: { tag: 'mixed', boss: 'rush', list: ['smaa', 'varg', 'berg', 'ravn', 'skjold', 'grave', 'dele:3 lege:1'] },
+    oeya: { tag: 'air', boss: 'call', list: ['ravn', 'smaa', 'ravn:2 skygge:1', 'berg', 'ravn:4 lege:1', 'varg', 'skjold'] },
+    sikksakk: { tag: 'swarm', boss: 'stun', list: ['smaa', 'dele', 'smaa:3 skjold:1', 'varg', 'smaa:4 lege:1', 'ravn', 'dele:1 smaa:2'] },
+    knuten: { tag: 'dig', boss: 'call', list: ['grave', 'smaa', 'grave:2 berg:1', 'ravn', 'grave:3 lege:1', 'varg', 'skygge:1 grave:1'] },
+    doble: { tag: 'split', boss: 'slow', list: ['dele', 'varg', 'dele:2 smaa:1', 'ravn', 'dele:3 lege:1', 'skjold', 'berg'] },
+    trappa: { tag: 'fast', boss: 'rush', list: ['varg', 'ravn', 'varg:2 grave:1', 'smaa', 'skygge:1 varg:2', 'berg', 'varg:3 lege:1'] },
+    hesteskoen: { tag: 'shield', boss: 'stun', list: ['skjold', 'smaa', 'skjold:2 grave:1', 'ravn', 'skjold:4 lege:1', 'varg', 'berg'] },
+    dammen: { tag: 'air', boss: 'rush', list: ['ravn', 'varg', 'ravn:3 lege:1', 'dele', 'ravn:1 skygge:1', 'berg', 'skjold'] },
+    vinden: { tag: 'ghost', boss: 'call', list: ['skygge', 'varg', 'skygge:2 grave:1', 'ravn', 'skygge:4 lege:1', 'berg', 'dele'] },
+    kloa: { tag: 'heavy', boss: 'stun', list: ['berg', 'skjold', 'berg:3 dele:1', 'varg', 'ravn', 'berg:4 lege:1', 'grave'] },
+    lyngen: { tag: 'heal', boss: 'slow', list: ['smaa:3 lege:1', 'berg:3 lege:1', 'varg', 'skjold:4 lege:1', 'ravn', 'dele:3 lege:1', 'skygge'] },
+    skaret: { tag: 'fast', boss: 'rush', list: ['varg', 'skygge', 'varg:3 lege:1', 'berg', 'ravn', 'varg:1 grave:1', 'smaa'] },
+    myrlandet: { tag: 'dig', boss: 'stun', list: ['grave', 'ravn', 'grave:3 lege:1', 'dele', 'grave:1 varg:1', 'skjold', 'berg'] },
+    festningen: { tag: 'heavy', boss: 'all', list: ['berg', 'skjold:1 berg:1', 'varg', 'dele:1 berg:1', 'ravn', 'berg:4 lege:1', 'grave:1 berg:1'] },
+    tverrelva: { tag: 'air', boss: 'call', list: ['ravn', 'dele', 'ravn:2 varg:1', 'skjold', 'ravn:4 lege:1', 'skygge', 'berg'] },
+    kvisten: { tag: 'split', boss: 'stun', list: ['dele', 'smaa', 'dele:2 ravn:1', 'varg', 'dele:4 lege:1', 'berg', 'dele:1 skjold:1'] },
+    dypet: { tag: 'ghost', boss: 'slow', list: ['skygge', 'berg', 'skygge:2 dele:1', 'ravn', 'skygge:3 lege:1', 'skjold', 'grave'] },
+    ormen: { tag: 'swarm', boss: 'all', list: ['smaa', 'smaa:2 varg:1', 'dele', 'smaa:4 lege:1', 'ravn:1 smaa:1', 'berg:1 smaa:2', 'skjold'] },
+    splitten: { tag: 'shield', boss: 'rush', list: ['skjold', 'varg', 'skjold:2 dele:1', 'ravn', 'skjold:3 lege:1', 'berg', 'skjold:1 skygge:1'] },
+    bua: { tag: 'dig', boss: 'call', list: ['grave', 'varg', 'grave:1 skjold:1', 'ravn', 'grave:3 lege:1', 'berg:1 grave:1', 'dele'] },
+    dobbeltknuten: { tag: 'mixed', boss: 'stun', list: ['smaa:1 berg:1', 'varg:1 ravn:1', 'skjold', 'grave', 'dele:3 lege:1', 'skygge', 'berg'] },
+    stupet: { tag: 'fast', boss: 'all', list: ['varg', 'grave:1 varg:1', 'ravn', 'varg:2 skygge:1', 'berg', 'varg:4 lege:1', 'skjold'] },
+    tregreina: { tag: 'heal', boss: 'call', list: ['varg:4 lege:1', 'skjold:4 lege:1', 'ravn', 'berg:4 lege:1', 'dele:4 lege:1', 'grave:4 lege:1', 'skygge'] },
+    labyrinten: { tag: 'ghost', boss: 'all', list: ['skygge', 'skygge:1 grave:1', 'berg', 'ravn:1 skygge:1', 'dele', 'skygge:3 lege:1', 'skjold:1 skygge:1'] },
+    toppen: { tag: 'heavy', boss: 'stun', list: ['berg', 'berg:1 skjold:1', 'ravn', 'berg:2 dele:1', 'grave', 'berg:4 lege:1', 'varg:1 berg:1'] },
+    avgrunnen: { tag: 'mixed', boss: 'all', list: ['dele:1 varg:1', 'ravn:1 skygge:1', 'skjold:1 grave:1', 'berg:4 lege:1', 'varg:1 grave:1', 'smaa:1 dele:1', 'berg:1 ravn:1'] },
+    tronen: { tag: 'all', boss: 'all', list: ['smaa:1 berg:1', 'varg:1 ravn:1', 'skjold:3 lege:1', 'dele:1 skygge:1', 'grave:1 berg:1', 'ravn:1 skygge:1', 'varg:1 skjold:1', 'berg:4 lege:1'] }
+  };
+  // Hvor mye av bølgens budsjett én fiende bruker, og hva den byttes ut med når foes er av
+  const WORTH = { smaa: 32, varg: 34, ravn: 38, berg: 165, lege: 90, dele: 150, skjold: 95, skygge: 62, grave: 90 };
+  const PLAIN = { lege: 'smaa', dele: 'berg', skjold: 'berg', skygge: 'varg', grave: 'varg' };
+  // Tårnene som passer best på et brett, best først. Regnes fra hvor mye av bølgene hver fiende utgjør.
+  function goodFor(mapId) {
+    const m = MOOD[mapId], sum = {}; if (!m) return [];
+    const add = (foe, k) => { for (const t of GOOD[foe] || []) sum[t] = (sum[t] || 0) + k * (TOUGH.includes(foe) ? 1.5 : 1); };
+    for (const w of m.list) { const q = w.split(' ').map(p => p.split(':')), all = q.reduce((a, p) => a + +(p[1] || 1), 0); for (const [t, k] of q) add(t, (k || 1) / all); }
+    add('konge', m.list.length * 0.05); return Object.keys(sum).sort((a, b) => sum[b] - sum[a]);
+  }
+  // De felles bølgene, brukt når waves er av. Hver gruppe: [type, antall, sekunder mellom, sekunder før gruppen starter]
+  const WAVES = [
+    [['smaa', 8, 1.1, 0]],
+    [['smaa', 12, 0.9, 0]],
+    [['varg', 9, 0.8, 0]],
+    [['smaa', 10, 0.8, 0], ['varg', 6, 0.6, 6]],
+    [['berg', 4, 2.4, 0], ['smaa', 8, 0.8, 3]],
+    [['ravn', 8, 1.2, 0]],
+    [['smaa', 20, 0.5, 0], ['berg', 3, 2, 5]],
+    [['varg', 18, 0.45, 0]],
+    [['berg', 8, 1.7, 0], ['ravn', 6, 1, 6]],
+    [['konge', 1, 1, 0], ['smaa', 14, 0.8, 3]],
+    [['ravn', 14, 0.8, 0], ['varg', 10, 0.5, 5]],
+    [['smaa', 34, 0.35, 0]],
+    [['berg', 13, 1.2, 0]],
+    [['varg', 28, 0.35, 0], ['ravn', 8, 0.8, 4]],
+    [['berg', 10, 1.1, 0], ['smaa', 24, 0.4, 3]],
+    [['ravn', 24, 0.55, 0]],
+    [['berg', 18, 0.9, 0], ['varg', 16, 0.4, 8]],
+    [['smaa', 50, 0.24, 0], ['ravn', 12, 0.7, 5]],
+    [['berg', 26, 0.7, 0]],
+    [['konge', 2, 7, 0], ['berg', 12, 1, 4], ['varg', 20, 0.4, 10]]
+  ];
+  // Brettene låses opp i denne rekkefølgen. waves: bølger for å vinne, hp: hvor seige fiendene er, hp2: det samme i runde to.
+  // . = kan bygges på, T = tre, S = stein, W = vann. Stien legges oppå.
+  const MAPS = [
+    { id: 'dalen', waves: 10, hp: 1.3, hp2: 4900,
+      paths: [[[1, -1], [1, 2], [7, 2], [7, 5], [1, 5], [1, 8], [7, 8], [7, 10], [4, 10], [4, 11]]],
+      air: [[[1, -1], [6, 3.5], [2, 7], [4, 11]]],
+      grid: ['T.....TTT', '.........', '.........', 'T.......T', '.........', '.........', '.....S...', 'T........', '.........', '....S....', 'TW.......', 'WWW..T..T'] },
+    { id: 'enga', waves: 10, hp: 3.9, hp2: 6600,
+      paths: [[[7, -1], [7, 3], [1, 3], [1, 7], [7, 7], [7, 11]]],
+      air: [[[7, -1], [2, 4], [3, 7], [7, 11]]],
+      grid: ['T..T.....', '.........', '.........', '.........', '.....S...', '.........', '.........', '.........', '.........', 'T...T....', '.........', 'TT.T.....'] },
+    { id: 'fjellet', waves: 12, hp: 5.4, hp2: 4200,
+      paths: [[[4, -1], [4, 1], [1, 1], [1, 9], [7, 9], [7, 3], [4, 3], [4, 6]]],
+      air: [[[4, -1], [7.5, 2], [7.5, 8], [4, 10], [4, 6]]],
+      grid: ['TS.....ST', '.........', '......S.T', '.........', '.........', 'S.......S', '.........', '.........', '.........', '.........', '..S......', 'TTS...TST'] },
+    { id: 'skogen', waves: 12, hp: 8.2, hp2: 2600,
+      paths: [[[4, -1], [4, 2], [1, 2], [1, 6], [4, 6], [4, 9], [7, 9], [7, 11]]],
+      air: [[[4, -1], [2, 4], [5, 7], [7, 11]]],
+      grid: ['TT...TTTT', 'T.......T', '.......TT', '...T.....', '.........', '......T..', '.......TT', 'T.......T', 'TT.......', 'T........', 'TT...T...', 'TTTT....T'] },
+    { id: 'elva', waves: 15, hp: 16, hp2: 4800,
+      paths: [[[1, -1], [1, 9], [4, 9], [4, 2], [7, 2], [7, 11]]],
+      air: [[[1, -1], [2.5, 6], [5.5, 5], [7, 11]]],
+      grid: ['T...T...T', '....T....', '.........', '.........', '.........', 'T........', '.....WW..', '.....WW..', '.....WW..', '.........', '..S......', 'TT..S...T'] },
+    { id: 'kysten', waves: 15, hp: 14, hp2: 2200,
+      paths: [[[1, -1], [1, 2], [5, 2], [5, 5], [2, 5], [2, 8], [5, 8], [5, 11]]],
+      air: [[[1, -1], [5, 3], [2, 6], [5, 11]]],
+      grid: ['T.....WWW', '......WWW', '.......WW', '.......WW', '......WWW', 'T.......W', '......WWW', '.......WW', '.......WW', 'T......WW', '......WWW', 'TT....WWW'] },
+    { id: 'krysset', waves: 15, hp: 20, hp2: 2800,
+      paths: [[[4, -1], [4, 8], [1, 8], [1, 4], [7, 4], [7, 10], [4, 10], [4, 11]]],
+      air: [[[4, -1], [1, 5], [6.5, 7], [4, 11]]],
+      grid: ['TT.....TT', 'T.......T', '.........', '.........', '.........', '..S......', '.........', '.....S...', '.........', '.........', 'W........', 'WW...S.TT'] },
+    { id: 'kanalen', waves: 18, hp: 30, hp2: 1700,
+      paths: [[[7, -1], [7, 2], [2, 2], [2, 5], [7, 5], [7, 8], [2, 8], [2, 11]]],
+      air: [[[7, -1], [3, 3], [6, 7], [2, 11]]],
+      grid: ['TWW......', '.WW......', '.........', '....WWW..', '....WW...', '.........', '...WW....', '..WWW....', '.........', '.....WWW.', '....WWWW.', 'T...WWWWT'] },
+    { id: 'fjorden', waves: 20, hp: 21, hp2: 1400,
+      paths: [[[1, -1], [1, 3], [4, 3], [4, 6], [1, 6], [1, 9], [7, 9], [7, 11]],
+              [[7, -1], [7, 3], [4, 3], [4, 6], [1, 6], [1, 9], [7, 9], [7, 11]]],
+      air: [[[1, -1], [2.5, 5], [7, 11]], [[7, -1], [6, 5], [7, 11]]],
+      grid: ['T...T...T', '.........', '.........', '.........', '.........', '.......WW', '......WWW', '.....WWWW', '.......WW', '.........', '.........', 'WWT..T..T'] },
+    { id: 'spiralen', waves: 20, hp: 30, hp2: 2700,
+      paths: [[[0, -1], [0, 10], [8, 10], [8, 2], [3, 2], [3, 7], [5, 7]]],
+      air: [[[0, -1], [2, 8], [7, 8], [6, 3], [5, 7]]],
+      grid: ['.T.....TT', '.........', '.........', '.........', '.....S...', '.........', '.S.......', '.........', '.........', '......S..', '.........', 'TT.T.T.TT'] },
+    { id: 'tvilling', waves: 20, hp: 12, hp2: 1600,
+      paths: [[[1, -1], [1, 4], [3, 4], [3, 7], [1, 7], [1, 10], [4, 10], [4, 11]],
+              [[7, -1], [7, 4], [5, 4], [5, 7], [7, 7], [7, 10], [4, 10], [4, 11]]],
+      air: [[[1, -1], [2, 5], [4, 11]], [[7, -1], [6, 5], [4, 11]]],
+      grid: ['T...S...T', '.........', '.........', '.........', 'S.......S', '.........', '.........', '.........', '.........', '.........', '.........', 'TT.....TT'] },
+    { id: 'ruinene', waves: 20, hp: 24, hp2: 1100,
+      paths: [[[1, -1], [1, 6], [4, 6], [4, 11]], [[7, -1], [7, 3], [4, 3], [4, 11]]],
+      air: [[[1, -1], [2, 5], [4, 11]], [[7, -1], [6, 4], [4, 11]]],
+      grid: ['T..S.S..T', '...S.S...', '.........', '.........', '.........', '......S..', '.........', '..S...S..', '.........', '.........', '.S.....S.', 'TS.....ST'] },
+    { id: 'myra', waves: 25, hp: 11, hp2: 1100,
+      paths: [[[4, -1], [4, 3], [7, 3], [7, 6], [1, 6], [1, 9], [4, 9], [4, 11]]],
+      air: [[[4, -1], [6.5, 5], [2, 7], [4, 11]]],
+      grid: ['TW.....WT', 'WW.....WW', 'W........', '.........', '.........', '.........', '.........', '......WW.', '......WWW', '.......WW', 'T........', 'TT....T.T'] },
+    { id: 'passet', waves: 25, hp: 22, hp2: 980,
+      paths: [[[4, -1], [4, 4], [2, 4], [2, 7], [6, 7], [6, 11]]],
+      air: [[[4, -1], [3, 5], [6, 11]]],
+      grid: ['SST...TSS', 'SS.....SS', 'S.......S', 'S........', '.........', '......S..', 'S.......S', '.........', 'S........', 'S.......S', 'SS.....SS', 'SST....SS'] },
+    { id: 'sjoene', waves: 25, hp: 19, hp2: 850,
+      paths: [[[1, -1], [1, 8], [4, 8], [4, 11]], [[7, -1], [7, 8], [4, 8], [4, 11]]],
+      air: [[[1, -1], [2, 6], [4, 11]], [[7, -1], [6, 6], [4, 11]]],
+      grid: ['T...T...T', '.........', '...WWW...', '...WWW...', '....W....', '.........', '....W....', '.........', '.........', '.........', 'WW.....WW', 'WWW...WWW'] },
+    { id: 'porten', waves: 25, hp: 9.8, hp2: 460,
+      paths: [[[0, -1], [0, 4], [4, 4], [4, 7], [1, 7], [1, 9], [7, 9], [7, 11]],
+              [[4, -1], [4, 7], [1, 7], [1, 9], [7, 9], [7, 11]],
+              [[8, -1], [8, 4], [4, 4], [4, 7], [1, 7], [1, 9], [7, 9], [7, 11]]],
+      air: [[[0, -1], [3, 6], [7, 11]], [[4, -1], [4, 6], [7, 11]], [[8, -1], [6, 6], [7, 11]]],
+      grid: ['.........', '.........', '..S...S..', '.........', '.........', '.........', '.......S.', '.........', 'T........', '.........', '.........', 'TTS..T..T'] },
+    { id: 'bekken', waves: 18, hp: 85, hp2: 5600,
+      paths: [[[6, -1], [6, 2], [2, 2], [2, 5], [6, 5], [6, 8], [2, 8], [2, 10], [5, 10], [5, 11]]],
+      air: [[[6, -1], [2, 4], [5, 8], [5, 11]]],
+      grid: ['.T.....WW', '.......WW', '.......WW', '.........', '........W', '........W', '.......WW', 'S......WW', 'T.......T', '.........', '.......T.', '...T.....'] },
+    { id: 'lunden', waves: 18, hp: 59, hp2: 2400,
+      paths: [[[4, -1], [4, 2], [7, 2], [7, 5], [4, 5], [4, 8], [1, 8], [1, 11]]],
+      air: [[[4, -1], [7, 3], [4, 7], [1, 11]]],
+      grid: ['TTT....T.', 'T........', '.........', '.........', 'S........', 'S........', 'S........', '........T', '........T', '........S', '.........', '....T.T..'] },
+    { id: 'broen', waves: 18, hp: 64, hp2: 2500,
+      paths: [[[1, -1], [1, 9], [7, 9], [7, 6], [3, 6], [3, 3], [7, 3], [7, 1]]],
+      air: [[[1, -1], [1.5, 9], [5, 6], [7, 1]]],
+      grid: ['..WWWWT..', '..WWWWW..', '...WWWW..', '.........', 'T........', '.........', '........T', '........S', '.........', '.........', '.........', '....SS...'] },
+    { id: 'taarnet', waves: 25, hp: 56, hp2: 2300,
+      paths: [[[0, -1], [0, 10], [8, 10], [8, 0], [2, 0], [2, 8], [6, 8], [6, 3], [4, 3], [4, 6]]],
+      air: [[[0, -1], [8, 10], [2, 2.5], [4, 6]]],
+      grid: ['.S.......', '.........', '......S..', '.........', '.........', '.........', '.........', '.........', '.........', '.........', '.........', 'TSSTS.SS.'] },
+    { id: 'sletta', waves: 20, hp: 110, hp2: 2900,
+      paths: [[[4, -1], [4, 3], [6, 3], [6, 7], [3, 7], [3, 11]]],
+      air: [[[4, -1], [5.5, 3], [5, 7], [3, 11]]],
+      grid: ['.S.T....T', '.........', '.........', '.........', '.........', '.........', 'TSST....T', '........T', '.........', 'T........', '.T.......', '....T...S'] },
+    { id: 'kleiva', waves: 20, hp: 98, hp2: 3200,
+      paths: [[[0, -1], [0, 1], [8, 1], [8, 4], [0, 4], [0, 7], [8, 7], [8, 10], [4, 10], [4, 11]]],
+      air: [[[0, -1], [8, 4], [2.5, 7], [4, 11]]],
+      grid: ['.........', '.........', '.........', '.........', '.........', '.........', '........S', '.........', 'T........', 'TS.S.....', 'T.S......', 'S.S......'] },
+    { id: 'tunet', waves: 20, hp: 94, hp2: 2800,
+      paths: [[[4, -1], [4, 2], [1, 2], [1, 8], [7, 8], [7, 5], [4, 5]]],
+      air: [[[4, -1], [1, 4], [5, 8], [4, 5]]],
+      grid: ['ST.......', 'T........', '........S', '.........', '........T', '........T', '.........', '.........', 'T........', '........S', 'S........', 'TT..S.T..'] },
+    { id: 'gaffelen', waves: 20, hp: 46, hp2: 1100,
+      paths: [[[0, -1], [0, 8], [4, 8], [4, 11]],
+              [[4, -1], [4, 11]],
+              [[8, -1], [8, 8], [4, 8], [4, 11]]],
+      air: [[[0, -1], [0, 4.5], [1.5, 8], [4, 11]], [[4, -1], [4, 3], [4, 7], [4, 11]], [[8, -1], [8, 4.5], [6.5, 8], [4, 11]]],
+      grid: ['..T...S..', '.........', '......S..', '..S......', '......S..', '..S......', '.........', '.........', '.........', '.........', '.........', '..S....SS'] },
+    { id: 'oeya', waves: 25, hp: 32, hp2: 910,
+      paths: [[[4, -1], [4, 1], [1, 1], [1, 8], [4, 8], [4, 11]],
+              [[4, -1], [4, 1], [7, 1], [7, 8], [4, 8], [4, 11]]],
+      air: [[[4, -1], [1, 2], [1, 8], [4, 11]], [[4, -1], [7, 2], [7, 8], [4, 11]]],
+      grid: ['..T.....S', 'T........', '.........', '...WWW...', '...WWW...', '...WWW...', '...WWW...', '.........', '........T', 'T.......T', 'T.......T', '........T'] },
+    { id: 'sikksakk', waves: 20, hp: 140, hp2: 3400,
+      paths: [[[7, -1], [7, 1], [1, 1], [1, 3], [7, 3], [7, 5], [1, 5], [1, 7], [7, 7], [7, 9], [1, 9], [1, 11]]],
+      air: [[[7, -1], [5, 3], [2.5, 7], [1, 11]]],
+      grid: ['.........', '.........', '.........', '.........', '........T', '........T', '........T', 'S.......S', 'T........', 'T........', '....S....', '...TTTST.'] },
+    { id: 'knuten', waves: 20, hp: 100, hp2: 1500,
+      paths: [[[2, -1], [2, 7], [6, 7], [6, 3], [0, 3], [0, 9], [4, 9], [4, 11]]],
+      air: [[[2, -1], [5, 7], [0, 3.5], [4, 11]]],
+      grid: ['........S', '.........', '........T', '.........', '........S', '.........', '.........', '.........', '........S', '........S', '.........', 'S.T....SS'] },
+    { id: 'doble', waves: 20, hp: 59, hp2: 1100,
+      paths: [[[0, -1], [0, 3], [3, 3], [3, 6], [0, 6], [0, 9], [4, 9], [4, 11]],
+              [[8, -1], [8, 3], [5, 3], [5, 6], [8, 6], [8, 9], [4, 9], [4, 11]]],
+      air: [[[0, -1], [3, 3.5], [0, 7.5], [4, 11]], [[8, -1], [5, 3.5], [8, 7.5], [4, 11]]],
+      grid: ['..TT.TS..', '...TTS...', '....S....', '.........', 'T........', '........T', '.........', '.........', '.........', '.........', '.........', 'TT......T'] },
+    { id: 'trappa', waves: 20, hp: 310, hp2: 3800,
+      paths: [[[0, -1], [0, 2], [2, 2], [2, 4], [4, 4], [4, 6], [6, 6], [6, 8], [8, 8], [8, 11]]],
+      air: [[[0, -1], [2, 3.5], [6, 6], [8, 11]]],
+      grid: ['..S.SS...', '.........', '.........', '.........', 'S........', '.........', 'S........', 'S........', '.........', '.........', '....S....', '..S.S....'] },
+    { id: 'hesteskoen', waves: 25, hp: 85, hp2: 870,
+      paths: [[[1, -1], [1, 9], [7, 9], [7, 1], [4, 1], [4, 6]]],
+      air: [[[1, -1], [1.5, 9], [7, 4], [4, 6]]],
+      grid: ['..TT.T...', '.........', '.........', '.........', '.........', '.........', 'T.......S', 'S........', '.........', '.........', 'WWWWWWW..', 'WWWWW.T.T'] },
+    { id: 'dammen', waves: 20, hp: 270, hp2: 2400,
+      paths: [[[4, -1], [4, 1], [7, 1], [7, 4], [1, 4], [1, 7], [7, 7], [7, 10], [4, 10], [4, 11]]],
+      air: [[[4, -1], [5, 4], [4, 7], [4, 11]]],
+      grid: ['TWT......', 'WWW......', 'WW.......', 'WW.......', 'W.......T', 'W.......S', 'W........', 'W........', '........T', '.........', '.........', '.......S.'] },
+    { id: 'vinden', waves: 20, hp: 130, hp2: 1600,
+      paths: [[[1, -1], [1, 4], [7, 4], [7, 8], [4, 8], [4, 11]],
+              [[7, -1], [7, 1], [4, 1], [4, 8], [4, 11]]],
+      air: [[[1, -1], [3, 4], [7, 7], [4, 11]], [[7, -1], [4, 1], [4, 6], [4, 11]]],
+      grid: ['...TSS...', '.........', '........T', '........S', '.........', 'S........', '.T.......', 'T.T......', '........T', '.........', '........T', '.......TT'] },
+    { id: 'kloa', waves: 20, hp: 84, hp2: 870,
+      paths: [[[0, -1], [0, 6], [2, 6], [2, 9], [4, 9], [4, 11]],
+              [[4, -1], [4, 9], [4, 11]],
+              [[8, -1], [8, 6], [6, 6], [6, 9], [4, 9], [4, 11]]],
+      air: [[[0, -1], [0, 4.5], [2, 7.5], [4, 11]], [[4, -1], [4, 3], [4, 7], [4, 11]], [[8, -1], [8, 4.5], [6, 7.5], [4, 11]]],
+      grid: ['.........', '.........', '.........', '.........', '.........', '.........', '.........', 'S........', 'S.......S', '........T', '........T', 'ST....TS.'] },
+    { id: 'lyngen', waves: 20, hp: 190, hp2: 1900,
+      paths: [[[8, -1], [8, 3], [5, 3], [5, 1], [2, 1], [2, 6], [7, 6], [7, 9], [3, 9], [3, 11]]],
+      air: [[[8, -1], [4, 1], [5.5, 6], [3, 11]]],
+      grid: ['ST.......', 'T........', '.........', '.........', 'T........', '.......S.', 'T........', 'T.......S', 'STT......', 'T........', '.........', '.....T...'] },
+    { id: 'skaret', waves: 25, hp: 130, hp2: 1300,
+      paths: [[[2, -1], [2, 5], [6, 5], [6, 11]]],
+      air: [[[2, -1], [2, 4.5], [6, 5.5], [6, 11]]],
+      grid: ['....S.SS.', '.........', '........T', 'T........', '.........', '.........', '........S', '.........', 'S........', '.........', 'T........', '...S.....'] },
+    { id: 'myrlandet', waves: 20, hp: 370, hp2: 1700,
+      paths: [[[4, -1], [4, 5], [7, 5], [7, 2], [1, 2], [1, 8], [6, 8], [6, 11]]],
+      air: [[[4, -1], [7, 3.5], [1, 5], [6, 11]]],
+      grid: ['WWW......', '.WW......', '.........', '.........', '.........', '.........', '........W', 'S......TW', '........W', 'T.......W', '........W', 'S.T.S....'] },
+    { id: 'festningen', waves: 20, hp: 550, hp2: 3600,
+      paths: [[[4, -1], [4, 1], [8, 1], [8, 10], [0, 10], [0, 3], [6, 3], [6, 8], [2, 8], [2, 5], [4, 5]]],
+      air: [[[4, -1], [6.5, 10], [3, 3], [4, 5]]],
+      grid: ['TSS....S.', '.S.......', 'S........', '.........', '.........', '.........', '.........', '.........', '.........', '.........', '.........', '...S.S..S'] },
+    { id: 'tverrelva', waves: 20, hp: 300, hp2: 2300,
+      paths: [[[0, -1], [0, 5], [8, 5], [8, 8], [2, 8], [2, 11]]],
+      air: [[[0, -1], [2.5, 5], [8, 8], [2, 11]]],
+      grid: ['..S......', '.....W...', '.....WW..', '.....W...', '.....W..T', '.........', '.........', 'TW.......', '.W.......', 'WW.......', 'WW......S', 'WW..SST..'] },
+    { id: 'kvisten', waves: 20, hp: 230, hp2: 1300,
+      paths: [[[2, -1], [2, 3], [4, 3], [4, 6], [1, 6], [1, 9], [4, 9], [4, 11]],
+              [[6, -1], [6, 3], [4, 3], [4, 6], [7, 6], [7, 9], [4, 9], [4, 11]]],
+      air: [[[2, -1], [4, 3.5], [1, 7], [4, 11]], [[6, -1], [4, 3.5], [7, 7], [4, 11]]],
+      grid: ['....S...T', 'T........', 'S.......T', 'T........', 'S........', '........T', 'T........', 'T........', '.........', 'T.......T', '.........', 'S........'] },
+    { id: 'dypet', waves: 25, hp: 370, hp2: 1900,
+      paths: [[[8, -1], [8, 10], [1, 10], [1, 1], [6, 1], [6, 7], [3, 7], [3, 4]]],
+      air: [[[8, -1], [4.5, 10], [3, 1], [3, 4]]],
+      grid: ['.T.......', '.........', '.........', '.........', '.........', '.........', 'S........', '.........', 'S........', 'T........', 'S........', '.S..S..SS'] },
+    { id: 'ormen', waves: 20, hp: 1400, hp2: 5700,
+      paths: [[[0, -1], [0, 9], [2, 9], [2, 1], [4, 1], [4, 9], [6, 9], [6, 1], [8, 1], [8, 11]]],
+      air: [[[0, -1], [2, 4], [6, 6.5], [8, 11]]],
+      grid: ['.TT.S.T.T', '.........', '.........', '.........', '.........', '.........', '.........', '.........', '.........', '.........', '.........', 'TTTTTTTS.'] },
+    { id: 'splitten', waves: 20, hp: 430, hp2: 1600,
+      paths: [[[4, -1], [4, 3], [1, 3], [1, 6], [4, 6], [4, 11]],
+              [[4, -1], [4, 3], [7, 3], [7, 8], [4, 8], [4, 11]]],
+      air: [[[4, -1], [2, 3], [3, 6], [4, 11]], [[4, -1], [6, 3], [7, 8], [4, 11]]],
+      grid: ['T.S......', '..T.....T', 'S........', '.........', '.........', '.........', '.........', '.........', '.........', 'S........', '.S.......', '......S.S'] },
+    { id: 'bua', waves: 20, hp: 420, hp2: 1000,
+      paths: [[[0, -1], [0, 2], [5, 2], [5, 5], [2, 5], [2, 8], [8, 8], [8, 11]]],
+      air: [[[0, -1], [5, 2.5], [2, 8], [8, 11]]],
+      grid: ['.....S.T.', '.........', '.........', '........T', '........W', 'T.....WWW', 'WW......W', 'WW....WWW', '.........', '.........', '.........', 'T..T.T...'] },
+    { id: 'dobbeltknuten', waves: 20, hp: 660, hp2: 1500,
+      paths: [[[1, -1], [1, 6], [7, 6], [7, 3], [3, 3], [3, 9], [8, 9], [8, 11]]],
+      air: [[[1, -1], [5, 6], [3, 5], [8, 11]]],
+      grid: ['........T', '........T', '........T', '.........', '.........', 'S........', 'T........', 'S.......T', '.........', '.........', 'T........', '..TTSTT..'] },
+    { id: 'stupet', waves: 25, hp: 950, hp2: 2000,
+      paths: [[[6, -1], [6, 4], [1, 4], [1, 1], [3, 1], [3, 8], [7, 8], [7, 11]]],
+      air: [[[6, -1], [1.5, 4], [3, 5], [7, 11]]],
+      grid: ['....T...S', 'S.......S', '........T', '.........', '........T', '.........', '.........', '.........', 'T........', '.........', '.........', 'S....S...'] },
+    { id: 'tregreina', waves: 20, hp: 470, hp2: 840,
+      paths: [[[1, -1], [1, 2], [4, 2], [4, 8], [1, 8], [1, 11]],
+              [[7, -1], [7, 5], [4, 5], [4, 8], [1, 8], [1, 11]]],
+      air: [[[1, -1], [4, 2], [4, 8], [1, 11]], [[7, -1], [7, 5], [4, 8], [1, 11]]],
+      grid: ['...TT....', '.........', '.........', '.........', 'T........', 'T........', '........T', 'S........', 'T........', '......S.T', '.......TT', '......TT.'] },
+    { id: 'labyrinten', waves: 20, hp: 1400, hp2: 1700,
+      paths: [[[0, -1], [0, 3], [3, 3], [3, 0], [6, 0], [6, 5], [1, 5], [1, 8], [8, 8], [8, 10], [4, 10], [4, 11]]],
+      air: [[[0, -1], [6, 0], [1.5, 8], [4, 11]]],
+      grid: ['..S.....S', '........T', '........S', '........S', '.........', '.........', '.........', '.........', '.........', '.........', '.........', 'TSS.....S'] },
+    { id: 'toppen', waves: 20, hp: 1400, hp2: 2800,
+      paths: [[[4, -1], [4, 10], [8, 10], [8, 2], [1, 2], [1, 7]]],
+      air: [[[4, -1], [4.5, 10], [8, 2], [1, 7]]],
+      grid: ['TSS...SS.', '.........', '.........', '.........', '.........', '.........', '.........', '.........', 'T........', '.........', 'T........', '....S...S'] },
+    { id: 'avgrunnen', waves: 20, hp: 960, hp2: 1600,
+      paths: [[[0, -1], [0, 9], [4, 9], [4, 3]],
+              [[8, -1], [8, 9], [4, 9], [4, 3]]],
+      air: [[[0, -1], [0, 5.5], [3, 9], [4, 3]], [[8, -1], [8, 5.5], [5, 9], [4, 3]]],
+      grid: ['......T..', '.........', '.WW......', '.WW......', '.WWW.....', '...W.....', '..T......', '..T...S..', '.........', '.........', 'WWW......', 'WWTTT....'] },
+    { id: 'tronen', waves: 30, hp: 130, hp2: 200,
+      paths: [[[1, -1], [1, 3], [4, 3], [4, 6], [1, 6], [1, 9], [4, 9], [4, 11]],
+              [[7, -1], [7, 3], [4, 3], [4, 6], [7, 6], [7, 9], [4, 9], [4, 11]],
+              [[4, -1], [4, 6], [1, 6], [1, 9], [4, 9], [4, 11]]],
+      air: [[[1, -1], [4, 3], [1, 7], [4, 11]], [[7, -1], [4, 3], [7, 7], [4, 11]], [[4, -1], [4, 5], [1, 8], [4, 11]]],
+      grid: ['.....S...', 'T........', '.........', '.........', '.........', '.........', 'S.......S', '.........', '.........', '........S', '........S', '.ST....S.'] }
+  ];
+  // Runde to da spillet hadde 16 brett, for spill som ble lagret underveis
+  const OLD2 = [25, 39, 46, 33, 35, 41, 70, 57, 78, 88, 51, 70, 120, 160, 155, 195];
+  // Oppgraderingstreet: varige oppgraderinger som gjelder i alle forsøk og temaer.
+  // Treet starter i 'camp' og vokser utover. at: [x, y] på trekartet, cost: XP per poeng.
+  // need: noder som må ha minst ett poeng først. 'navn!' betyr at noden må være full.
+  // Noder i samme gruppe har samme tema. Den første noden i gruppa (gate) åpner den.
+  const LONG = [...Array(10)].map((_, i) => 250 + 60 * i); // til de lange nodene ytterst, som skal vare gjennom de siste brettene og runde to
+  const TECH = {
+    camp:   { g: 'core',    at: [0, 0],   cost: [1] },
+    dmg:    { g: 'attack',  at: [0, -2],  cost: [5, 9, 15, 23, 33, 46], need: ['camp'], gate: true },
+    rate:   { g: 'attack',  at: [-1, -3], cost: [10, 18, 30, 45], need: ['dmg'] },
+    range:  { g: 'attack',  at: [1, -3],  cost: [10, 20, 34], need: ['dmg'] },
+    heavy:  { g: 'attack',  at: [0, -4],  cost: [25, 40, 60], need: ['rate!', 'range!'] },
+    crit:   { g: 'attack',  at: [-1, -4], cost: [30, 50, 75], need: ['rate'] },
+    first:  { g: 'attack',  at: [1, -4],  cost: [30, 50, 75], need: ['range'] },
+    finish: { g: 'attack',  at: [1, -5],  cost: [45, 70, 100], need: ['first!'] },
+    lv5:    { g: 'master',  at: [0, -7],  cost: [60], need: ['heavy'], gate: true },
+    lv6:    { g: 'master',  at: [-1, -8], cost: [130], need: ['lv5', 'heavy!'] },
+    vet:    { g: 'master',  at: [1, -8],  cost: [120], need: ['lv5'] },
+    mentor: { g: 'master',  at: [0, -8],  cost: [60, 90, 130], need: ['lv5'] },
+    myth:   { g: 'master',  at: [-1, -9], cost: [130, 180, 240], need: ['lv6'] },
+    legion: { g: 'master',  at: [1, -9],  cost: [90, 130, 180], need: ['vet'] },
+    might:  { g: 'legend',  at: [0, -11], cost: LONG, need: ['myth', 'legion'], gate: true },
+    valor:  { g: 'legend',  at: [-1, -12], cost: LONG, need: ['might'] },
+    swift:  { g: 'legend',  at: [1, -12], cost: LONG, need: ['might'] },
+    gold:   { g: 'economy', at: [-2, 0],  cost: [4, 8, 14, 21, 30], need: ['camp'], gate: true },
+    tax:    { g: 'economy', at: [-3, -1], cost: [9, 15, 24, 34], need: ['gold'] },
+    bounty: { g: 'economy', at: [-3, 1],  cost: [14, 24, 38, 54], need: ['gold!'] },
+    sale:   { g: 'economy', at: [-4, 0],  cost: [32, 50, 75], need: ['tax!', 'bounty'] },
+    bank:   { g: 'economy', at: [-5, -1], cost: [60, 100], need: ['sale'] },
+    scrap:  { g: 'economy', at: [-5, 1],  cost: [40], need: ['sale'] },
+    early:  { g: 'economy', at: [-4, -1], cost: [25, 45, 70], need: ['tax'] },
+    prize:  { g: 'economy', at: [-4, 1],  cost: [40, 60, 90], need: ['bounty'] },
+    luck:   { g: 'economy', at: [-5, 0],  cost: [60, 100, 150], need: ['sale'] },
+    lives:  { g: 'defence', at: [0, 2],   cost: [4, 8, 13, 20, 28], need: ['camp'], gate: true },
+    crack:  { g: 'defence', at: [-1, 3],  cost: [12, 22, 36, 54], need: ['lives'] },
+    repair: { g: 'defence', at: [1, 3],   cost: [12, 24, 40], need: ['lives'] },
+    stand:  { g: 'defence', at: [0, 4],   cost: [80], need: ['crack!', 'repair!'] },
+    mud:    { g: 'defence', at: [-1, 4],  cost: [40, 65, 95], need: ['crack'] },
+    shield: { g: 'defence', at: [1, 4],   cost: [70], need: ['repair'] },
+    keep:   { g: 'defence', at: [0, 5],   cost: [90], need: ['stand'] },
+    charge: { g: 'power',   at: [2, 0],   cost: [8, 15, 25, 38], need: ['camp'], gate: true },
+    long:   { g: 'power',   at: [3, -1],  cost: [14, 24, 38, 55], need: ['charge'] },
+    zeal:   { g: 'power',   at: [3, 1],   cost: [14, 26, 42], need: ['charge'] },
+    ready:  { g: 'power',   at: [4, 0],   cost: [70], need: ['long!', 'zeal'] },
+    pulse:  { g: 'power',   at: [4, -1],  cost: [45, 70, 100], need: ['long'] },
+    mint:   { g: 'power',   at: [4, 1],   cost: [30, 50, 75], need: ['zeal'] },
+    echo:   { g: 'power',   at: [5, 0],   cost: [60, 90, 130], need: ['ready'] },
+    elem:   { g: 'element', at: [7, 0],   cost: [80], need: ['echo'], gate: true },
+    cold:   { g: 'element', at: [8, -1],  cost: [60, 95, 140], need: ['elem'] },
+    arc:    { g: 'element', at: [8, 0],   cost: [70, 110, 160], need: ['elem'] },
+    tox:    { g: 'element', at: [8, 1],   cost: [60, 95, 140], need: ['elem'] },
+    storm:  { g: 'element', at: [9, 0],   cost: [200], need: ['cold!', 'tox!'] },
+    hunt:   { g: 'hunt',    at: [-7, 0],  cost: [80], need: ['luck'], gate: true },
+    hsmaa:  { g: 'hunt',    at: [-8, -1], cost: [40, 65, 95], need: ['hunt'] },
+    hvarg:  { g: 'hunt',    at: [-8, 0],  cost: [40, 65, 95], need: ['hunt'] },
+    hravn:  { g: 'hunt',    at: [-8, 1],  cost: [40, 65, 95], need: ['hunt'] },
+    hkonge: { g: 'hunt',    at: [-9, 0],  cost: [80, 120, 170], need: ['hvarg!'] },
+    crew:   { g: 'tactics', at: [0, 7],   cost: [90], need: ['keep'], gate: true },
+    team:   { g: 'tactics', at: [-1, 8],  cost: [60, 95, 140], need: ['crew'] },
+    mixed:  { g: 'tactics', at: [0, 8],   cost: [60, 95, 140], need: ['crew'] },
+    solo:   { g: 'tactics', at: [1, 8],   cost: [60, 95, 140], need: ['crew'] },
+    march:  { g: 'tactics', at: [0, 9],   cost: [160, 230], need: ['mixed!'] }
+  };
+  // Hvert tårn har sin egen gruppe med ni noder: _d skade, _r fart, _s særtrekk, _k toppen,
+  // _a og _b styrker hver sin spesialisering, _x gir billigere nivåer og _v gir høyere startnivå. Nye tårn låses opp av gruppas første node.
+  // [gate-kostnad, x, y, retning, krav, antall poeng i spesialnoden, låst fra start]
+  const GROUPS = {
+    bue: [5, 3, -3, [1, 0], 'range', 3], snipe: [22, 4, -6, [0, -1], 'bue_d', 3, 1],
+    ild: [12, -3, -3, [-1, 0], 'rate', 3, 1], stein: [6, -4, -6, [0, -1], 'ild_s', 3],
+    gift: [6, -3, 3, [-1, 0], 'crack', 3], lyn: [32, -4, 6, [0, 1], 'gift_s', 2, 1],
+    frost: [6, 3, 3, [1, 0], 'repair', 3], horn: [38, 4, 6, [0, 1], 'frost_s', 3, 1]
+  };
+  for (const [type, [gc, x, y, f, need, n, shut]] of Object.entries(GROUPS)) {
+    const side = f[0] ? [0, f[1] || (y < 0 ? -1 : 1)] : [-1, 0], at = (a, b) => [x + f[0] * a + side[0] * b, y + f[1] * a + side[1] * b], gate = shut ? type : type + '_g', near = !!f[0];
+    // I de innerste gruppene fører den ytterste sidenoden videre til neste gruppe
+    const out = GROUPS[Object.keys(GROUPS).find(k => GROUPS[k][4].startsWith(type + '_'))], far = out ? out[4].slice(-1) : 'd';
+    TECH[gate] = { g: type, at: [x, y], cost: [gc], need: [need], gate: true, tower: type };
+    TECH[type + '_d'] = { g: type, at: at(1, far === 'd' ? 1 : -1), cost: [8, 13, 20, 30, 42], need: [gate], of: type };
+    TECH[type + '_s'] = { g: type, at: at(1, far === 'd' ? -1 : 1), cost: [10, 20, 34].slice(0, n), need: [gate], of: type };
+    TECH[type + '_r'] = { g: type, at: at(1, 0), cost: [12, 22, 36], need: [gate], of: type };
+    TECH[type + '_k'] = { g: type, at: at(2, 0), cost: [near ? 65 : 80], need: near ? [type + '_r!'] : [type + '_d!', type + '_s!'], of: type };
+    const sd = far === 'd' ? 1 : -1;
+    TECH[type + '_b'] = { g: type, at: at(2, sd), cost: [25, 45, 70], need: [type + '_d!'], of: type };
+    TECH[type + '_a'] = { g: type, at: at(2, -sd), cost: [25, 45, 70].slice(0, type === 'bue' ? 2 : 3), need: [type + '_s!'], of: type };
+    TECH[type + '_x'] = { g: type, at: at(3, -sd), cost: [22, 38, 60], need: [type + '_a'], of: type };
+    TECH[type + '_v'] = { g: type, at: at(3, 0), cost: [near ? 90 : 110], need: [type + '_k'], of: type };
+  }
+  const needOf = q => [q.replace('!', ''), q.endsWith('!')];
+  const techCost = (tech, id) => TECH[id].cost[tech[id] || 0] || null;
+  const techMet = (tech, q) => { const [id, full] = needOf(q); return (tech[id] || 0) >= (full ? TECH[id].cost.length : 1); };
+  const techOpen = (tech, id) => (TECH[id].need || []).every(q => techMet(tech, q));
+  const techSpent = tech => Object.keys(TECH).reduce((a, id) => a + TECH[id].cost.slice(0, tech[id] || 0).reduce((x, y) => x + y, 0), 0);
+  // Det første treet (20 noder) byttes ut: alt som var brukt der, gis tilbake som XP.
+  const OLD = { gold: [6, 10, 15, 22, 30], tax: [10, 16, 24, 34], bounty: [18, 28, 40, 55], sale: [35, 55, 80], bank: [70, 110], dmg: [6, 10, 16, 24, 34, 46], rate: [14, 22, 34, 48], range: [20, 34, 50], lv5: [50], lv6: [120], ild: [12], snipe: [20], lyn: [30], horn: [45], vet: [130], lives: [5, 9, 14, 20, 28], charge: [12, 20, 30, 42], long: [18, 28, 42, 60], crack: [35, 55, 80, 110], stand: [90] };
+  function upgradeProgress(p) {
+    if (p.tree === 2) return p;
+    const back = Object.keys(OLD).reduce((a, id) => a + OLD[id].slice(0, (p.tech || {})[id] || 0).reduce((x, y) => x + y, 0), 0);
+    return { ...p, gems: (p.gems || 0) + back, tech: {}, tree: 2 };
+  }
+  // Rekkefølgen fra da spillet hadde åtte brett. Finner det lengste brettet spilleren alt hadde åpnet,
+  // og regner et brett som fullført når rekorden holder til det nye antallet bølger.
+  const FIRST8 = ['dalen', 'fjellet', 'elva', 'krysset', 'fjorden', 'tvilling', 'myra', 'porten'];
+  function moreMaps(p) {
+    if (p.reach) return p;
+    let n = 0; while (n < 7 && p.done.includes(FIRST8[n])) n++;
+    const done = MAPS.filter(m => p.done.includes(m.id) || ((p.best || {})[m.id] || 0) >= m.waves).map(m => m.id);
+    return { ...p, done, reach: FIRST8[n] };
+  }
+  // Slår sammen framgangen fra to enheter. Den som har tjent mest beholder treet og helten, og får XP-en den andre har tjent
+  // siden base (XP tjent sist de var like). Det den andre kjøpte, kommer altså tilbake som XP. Brett, stjerner og rekorder legges sammen.
+  // Heltene slås sammen én og én: den enheten som har tjent mest med helten, gir både oppgraderingene og XP-en
+  function bothHeroes(top, low) {
+    const heroes = {}, hxp = {}, hgot = {}, hstars = {}; let any = false;
+    for (const id in HEROES) {
+      const got = p => (p.hgot || {})[id] || 0, own = p => id === 'kriger' ? p.hero : (p.heroes || {})[id], q = got(low) > got(top) ? low : top;
+      if (got(q)) { any = true; hgot[id] = got(q); hxp[id] = (q.hxp || {})[id] || 0; } if (id !== 'kriger' && (own(q) || own(top) || own(low))) { any = true; heroes[id] = own(q) || own(top) || own(low); }
+      const x = (top.hstars || {})[id], y = (low.hstars || {})[id]; if (x || y) { any = true; hstars[id] = { ...x }; for (const k in y) hstars[id][k] = Math.max(hstars[id][k] || 0, y[k]); }
+    }
+    const q = ((low.hgot || {}).kriger || 0) > ((top.hgot || {}).kriger || 0) ? low : top; return any ? { heroes, hxp, hgot, hstars, ...(q.hero ? { hero: q.hero } : {}) } : {};
+  }
+  function mergeProgress(a, b, base = 0) {
+    const fix = p => moreMaps(upgradeProgress({ gems: 0, tech: {}, ...p, earned: p.earned || 0, done: p.done || [], best: p.best || {} }));
+    a = fix(a); b = fix(b); const [top, low] = a.earned > b.earned || a.earned === b.earned && (a.at || 0) >= (b.at || 0) ? [a, b] : [b, a], gain = Math.max(0, low.earned - base);
+    const most = (x = {}, y = {}) => { const q = { ...x }; for (const k in y) q[k] = Math.max(q[k] || 0, y[k]); return q; }, ch = { ...low.ch, ...top.ch };
+    for (const k in ch) ch[k] = [...new Set([...((top.ch || {})[k] || []), ...((low.ch || {})[k] || [])])];
+    const spot = p => MAPS.findIndex(m => m.id === p.reach);
+    return { ...low, ...top, gems: top.gems + gain, earned: top.earned + gain, done: [...new Set([...top.done, ...low.done])], best: most(top.best, low.best), stars: most(top.stars, low.stars), ch, seen: { ...low.seen, ...top.seen }, reach: spot(low) > spot(top) ? low.reach : top.reach, hero: heroPts(low.hero) > heroPts(top.hero) ? low.hero : top.hero || low.hero, ...bothHeroes(top, low), at: Date.now() };
+  }
+  // Et brett er åpent når brettet foran, eller et senere brett, er fullført eller var åpnet før.
+  const openTo = p => Math.min(MAPS.length - 1, Math.max(MAPS.findIndex(m => m.id === p.reach), ...p.done.map(id => MAPS.findIndex(m => m.id === id) + 1)));
+  // XP for én slått bølge. Sene bølger og sene brett gir mer.
+  // far sier hvor langt ute i spillet et brett er, og styrer XP-en. Etter brett 16 stiger den roligere, så treet rekker til alle 50.
+  // Runde to er de samme brettene med seigere fiender (hp2 i MAPS), og fortsetter der brett 50 slapp.
+  const far = (mapId, round) => { const i = Math.max(0, MAPS.findIndex(m => m.id === mapId)), top = MAPS.length - 1; return round === 2 ? 15 + (top - 15) * 0.3 + i * 0.2 : i < 16 ? i : 15 + (i - 15) * 0.3; };
+  const gemsFor = (mapId, n, round) => Math.round(Math.ceil(n / 4) * (1 + 0.15 * far(mapId, round)));
+  // Ekstra XP: stjerne to og tre på et brett, og første gang en utfordring klares
+  const starXp = (mapId, round) => Math.round(5 + 2 * far(mapId, round)), challengeXp = (mapId, c, round) => Math.round((15 + 3 * far(mapId, round)) * (0.6 + CHALLENGES[c]));
+  const firstWin = (mapId, round) => Math.round(15 + 3 * far(mapId, round));
+  // I framgangen heter et brett i runde to «dalen#2», i done, best, stars og ch
+  const keyOf = (mapId, round) => round === 2 ? mapId + '#2' : mapId;
+  const roundOpen = p => p.done.includes(MAPS[MAPS.length - 1].id);
+  const openTo2 = p => roundOpen(p) ? Math.min(MAPS.length - 1, Math.max(0, ...MAPS.map((m, i) => p.done.includes(keyOf(m.id, 2)) ? i + 1 : 0))) : -1;
+
+  function measure(pts) {
+    const seg = []; let len = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], l = Math.hypot(bx - ax, by - ay);
+      seg.push({ ax, ay, dx: (bx - ax) / l, dy: (by - ay) / l, l, at: len }); len += l;
+    }
+    return { seg, len };
+  }
+  function at(route, d) {
+    let s = route.seg[0];
+    for (const q of route.seg) if (d >= q.at) s = q;
+    const k = Math.min(d - s.at, s.l);
+    return { x: s.ax + s.dx * k, y: s.ay + s.dy * k, dx: s.dx, dy: s.dy };
+  }
+  // Hvor langt til siden fiendene går, i ruter. Hver fiende holder sin egen linje.
+  const WIDE = { konge: 0, berg: 0.07, dele: 0.1, unge: 0.2, ravn: 0.26 };
+  function pathCells(map) {
+    const set = new Set();
+    for (const p of map.paths) for (const s of measure(p).seg)
+      for (let k = 0; k <= s.l; k++) set.add((s.ax + s.dx * k) + ',' + (s.ay + s.dy * k));
+    return set;
+  }
+  function moodWave(mood, n, last, kings) {
+    const boss = n === last || n % 10 === 0, ease = [1, 1, 1.05, 0.8, 1.15][n % 5], budget = (220 + 40 * n + 8.5 * n * n) * ease * (boss ? 0.35 : 1), out = [];
+    const mix = mood.list[(n - 1) % mood.list.length].split(' ').map(q => { const [t, k] = q.split(':'); return [ON.foes ? t : PLAIN[t] || t, +(k || 1)]; }), all = mix.reduce((a, q) => a + q[1], 0);
+    if (boss) out.push(['konge', n === last ? kings : 1, 7, 0]);
+    mix.forEach(([t, k], i) => { const c = Math.max(1, Math.min(46, Math.round(budget * k / all / WORTH[t]))), span = 6 + n * 0.32; out.push([t, c, Math.max(0.24, Math.min(2.2, span / c)), (boss ? 3 : 0) + i * 2.5]); });
+    return out;
+  }
+  // Større bølger: size ganger så mange fiender, og litt lenger mellom hver. Hver fiende tåler hp ganger så mye. Siste tall er andelen av gull, kampglød og soloppgang hver fiende gir, så summen er den samme.
+  const CROWD = { size: 1.8, gap: 1.5, top: 60, hp: 0.7 };
+  const waveGroups = (n, last, id) => { const g = plainGroups(n, last, id); return ON.crowd ? g.map(([t, c, gap, wait]) => { if (t === 'konge') return [t, c, gap, wait]; const k = Math.max(c, Math.min(CROWD.top, Math.round(c * CROWD.size))); return [t, k, gap * CROWD.gap, wait * CROWD.size, c / k]; }) : g; };
+  function plainGroups(n, last, id) {
+    if (ON.waves && MOOD[id]) return moodWave(MOOD[id], n, last, 1);
+    if (n <= WAVES.length) return n === last && !WAVES[n - 1].some(g => g[0] === 'konge') ? [...WAVES[n - 1], ['konge', 1, 1, 6]] : WAVES[n - 1];
+    const k = n - WAVES.length, g = [['berg', 14 + k * 2, 0.7, 0], ['smaa', 24 + k * 3, 0.25, 4]];
+    g.push(k % 2 ? ['ravn', 14 + k * 2, 0.5, 6] : ['varg', 20 + k * 2, 0.3, 6]);
+    if (k % 5 === 0) g.push(['konge', 1 + k / 5, 5, 2]);
+    return g;
+  }
+
+  // tech: { id: trinn } fra oppgraderingstreet. Uten tech er alt åpent (og spill lagret før treet fantes virker som før).
+  // opts: { ch: [utfordringer], seed: tall for kortene }
+  function create(mapId, saved, theme, tech, opts = {}) {
+    const map = MAPS.find(m => m.id === (saved ? saved.map : mapId)) || MAPS[0];
+    const ground = map.paths.map(measure), sky = map.air.map(measure), onPath = pathCells(map);
+    const s = saved ? JSON.parse(JSON.stringify(saved)) : {
+      v: 4, map: map.id, theme: theme || 'troll', time: 0, gold: 160, lives: 20, wave: 0, kills: 0, sun: 0, sunT: 0,
+      id: 1, busy: false, over: null, endless: false, towers: [], foes: [], shots: [], queue: [],
+      tech: tech ? { ...tech } : null, cls: ON.heroes && HEROES[opts.cls] ? opts.cls : 'kriger', build: opts.hero ? JSON.parse(JSON.stringify(opts.hero)) : null, paid: 0, last: map.waves, ch: (ON.challenges && opts.ch || []).filter(c => CHALLENGES[c]), round: opts.round === 2 ? 2 : 1, seed: opts.seed || Math.floor(Math.random() * 1e9) + 1
+    };
+    if (!HEROES[s.cls]) s.cls = 'kriger'; const cls = s.cls, C = HEROES[cls], pk = (c, i, w) => cls === c && deep(i, w), tal = (i, w) => pk('kriger', i, w);
+    const pts = k => ON.path && s.build && s.build[k] || 0, deep = (i, w) => ON.path && !!s.build && (s.build.t || [])[i - 1] === w && heroPts(s.build) >= i * PATH.talent; // talent nummer i
+    const rank = id => s.tech && s.tech[id] || 0;
+    if (!saved) { s.gold += 25 * rank('gold') + 10 * rank('camp'); s.lives += 3 * rank('lives'); }
+    // Felter som kom til senere. Et spill lagret før de fantes, får dem her.
+    s.ch = s.ch || []; const has = c => s.ch.includes(c); if (!saved && has('life')) s.lives = 1;
+    if (!s.tough) s.tough = s.round !== 2 ? map.hp : saved ? OLD2[MAPS.indexOf(map)] || map.hp2 : map.hp2; // et påbegynt spill beholder styrken det startet med
+    if (!s.life0) s.life0 = saved ? 20 + 3 * rank('lives') : s.lives;
+    s.seed = s.seed || 1; s.cards = s.cards || []; s.units = s.units || []; s.bombs = s.bombs || []; s.by = s.by || {}; s.leaks = s.leaks || {}; s.gone = s.gone || []; s.work = s.work || {}; s.cd = s.cd || { men: 12, hit: 18 }; if (s.cd.ult === undefined) s.cd.ult = 15; s.guns = s.guns || []; s.traps = s.traps || []; s.rolls = s.rolls || []; const kit = ON.kits && ON.hero ? KITS[cls] : OLDKIT, SUN = SUNS[kit.sun], sunny = k => s.sunT > 0 && kit.sun === k;
+    const card = id => s.cards.reduce((a, c) => a + (c === id ? 1 : 0), 0);
+    if (ON.hero && !s.hero) { const p = at(ground[0], ground[0].len * 0.55); s.hero = { x: p.x, y: p.y, tx: p.x, ty: p.y, lv: 1, xp: 0, hp: C.hp, cool: 0, back: 0, last: -9, aim: 0, busy: -9 }; }
+    if (!ON.hero) s.hero = null;
+    const last = s.last || 20, sunNeed = Math.round(SUN_NEED * (1 - 0.1 * rank('charge'))), sunTime = SUN_TIME + 0.5 * rank('long');
+    if (!saved && rank('ready')) s.sun = sunNeed;
+    const topLv = Math.min(has('low') ? 3 : 9, s.tech ? 4 + rank('lv5') + rank('lv6') : LEVELS.length), tough = s.tech ? s.tough : 1;
+    const share = f => f.part || 1;
+    const hpScale = n => tough * Math.pow(1.135, n - 1) * (n > 20 ? Math.pow(1.06, n - 20) : 1) * (has('hard') ? 1.4 : 1) * (1 + 0.2 * card('r_hp'));
+    const xpRate = () => 1 + s.ch.reduce((a, c) => a + CHALLENGES[c], 0) + RISK_XP * RISKS.reduce((a, c) => a + card(c), 0);
+    const kindsFull = type => has('few') && !s.towers.some(t => t.type === type) && new Set(s.towers.map(t => t.type)).size >= 3;
+    const unlocked = type => !kindsFull(type) && (!s.tech || !TECH[type] || rank(type) > 0);
+    const listPrice = type => Math.round(TOWERS[type].cost * (1 - 0.05 * rank('sale') - 0.1 * rank(type + '_g')) * Math.pow(0.88, card('cheap')));
+    const spread = type => ON.match ? 1 + 0.12 * Math.max(0, s.towers.filter(t => t.type === type).length - 2) : 1; // fra det tredje like tårnet blir hvert nytt 12 % dyrere, så det lønner seg å blande
+    const price = type => rank('crew') && !s.free ? 0 : Math.round(listPrice(type) * spread(type) * (pk('bygger', 2, 'c') ? 0.9 : 1)); // «crew»: det første tårnet er gratis
+    const startLv = type => rank('vet') + rank(type + '_v');
+    const earn = (g, k = 1) => { s.frac = (s.frac || 0) + g * k * (1 + 0.08 * rank('bounty')) * Math.pow(0.75, card('r_gold')); const w = Math.floor(s.frac + 1e-9); s.frac -= w; s.gold += w; return w; };
+    let events = [], acc = 0;
+    const emit = (e, o) => { if (events.length < 400) events.push(Object.assign({ e }, o)); };
+
+    // Tallene for et tårn endres bare av nivå, spesialisering og kort, så de regnes ut én gang
+    const memo = new Map();
+    const stats = (t, lv = t.lv, spec = t.spec) => { const k = t.type + lv + (spec || '-') + s.cards.length; let q = memo.get(k); if (!q) memo.set(k, q = workOut(t, lv, spec)); return { ...q }; };
+    const workOut = (t, lv, spec) => {
+      const q = { ...TOWERS[t.type] };
+      q.dmg *= LEVELS[lv].dmg * (1 + 0.06 * rank('dmg')) * (1 + 0.1 * rank('might')); q.rate *= (1 + 0.05 * rank('rate')) * (1 + 0.04 * rank('swift')); q.range *= 1 + 0.04 * rank('range'); q.range += lv * (q.pulse || q.boost ? 0.06 : 0.12);
+      if (q.chain) q.chain += lv >> 1;
+      if (q.boost) q.boost += lv * 0.06;
+      const d = rank(t.type + '_d'), r = rank(t.type + '_r'), b = rank(t.type + '_s'), k = rank(t.type + '_k');
+      q.dmg *= 1 + 0.1 * d; if (t.type !== 'horn') q.rate *= 1 + 0.05 * r;
+      if (spec) SPECS[t.type][spec](q);
+      switch (t.type) {
+        case 'bue': q.range *= 1 + 0.06 * b; if (k) q.multi = (q.multi || 1) + 1; break;
+        case 'stein': q.splash *= 1 + 0.08 * b; if (k) q.stun = (q.stun || 0) + 0.3; break;
+        case 'frost': q.slowT += 0.3 * b; if (k) q.slow -= 0.1; break;
+        case 'gift': q.dot += 0.7 * b; if (k) q.acid = true; break;
+        case 'lyn': q.chain += b; if (k) q.rate *= 1.2; break;
+        case 'snipe': q.range *= 1 + 0.08 * b; if (k) q.big = (q.big || 1) * 1.35; break;
+        case 'ild': q.range *= 1 + 0.07 * b; if (k) q.air = true; break;
+        case 'horn': q.boost += 0.03 * d; q.range += 0.12 * r; if (b) q.haste = (q.haste || 0) + 0.05 * b; break;
+      }
+      const sa = spec === 'a' ? rank(t.type + '_a') : 0, sb = spec === 'b' ? rank(t.type + '_b') : 0;
+      if (sa) switch (t.type) {
+        case 'bue': q.multi += sa; break; case 'stein': q.splash *= 1 + 0.1 * sa; break; case 'frost': q.slowT += 0.5 * sa; break; case 'gift': q.splash *= 1 + 0.15 * sa; break;
+        case 'lyn': q.chain += sa; break; case 'snipe': q.big += 0.2 * sa; break; case 'ild': q.range *= 1 + 0.08 * sa; break; case 'horn': q.haste += 0.05 * sa;
+      }
+      if (sb) { if (t.type === 'stein') q.stun += 0.2 * sb; else if (t.type === 'snipe') q.rate *= 1 + 0.08 * sb; else if (t.type !== 'horn') q.dmg *= 1 + 0.15 * sb; }
+      if (lv === 5) q.dmg *= 1 + 0.12 * rank('myth');
+      q.dmg *= 1 + 0.25 * card('t_' + t.type); if (q.boost) q.boost += 0.1 * card('t_horn');
+      q.rate *= 1 + 0.1 * card('rate'); q.range *= 1 + 0.08 * card('range'); q.src = t.type;
+      if (rank('elem') && ELEMENTS.includes(t.type)) q.dmg *= 1.08;
+      if (q.income) q.income *= lv - 1;
+      if (t.type === 'horn' && sb) q.income += 6 * sb;
+      if (t.type === 'horn' && k) q.income = (q.income || 0) + 8;
+      return q;
+    };
+    // Støttetårn: beste løft i nærheten gjelder, de legges ikke sammen.
+    const inAura = t => cls === 'bygger' && !!s.hero && !s.hero.back && Math.hypot(s.hero.x - t.x, s.hero.y - t.y) <= (pk('bygger', 1, 'c') ? 3.2 : C.aura);
+    const boostFor = t => {
+      let dmg = 0, haste = 0;
+      for (const o of s.towers) if (o.type === 'horn') {
+        const q = stats(o); if (Math.hypot(o.x - t.x, o.y - t.y) <= q.range) { dmg = Math.max(dmg, q.boost); haste = Math.max(haste, q.haste || 0); }
+      }
+      const h = s.hero, flag = tal(5, 'c'); if ((flag || tal(1, 'c')) && h && !h.back && Math.hypot(h.x - t.x, h.y - t.y) <= (flag ? 3.5 : 2.5)) dmg += flag ? 0.45 : 0.25;
+      if (inAura(t)) { dmg += 0.4 + 0.012 * pts('dmg') + (pk('bygger', 5, 'c') ? 0.25 : 0); if (pk('bygger', 3, 'c')) haste += 0.2; }
+      if (pk('skytter', 4, 'c') && h && !h.back && Math.hypot(h.x - t.x, h.y - t.y) <= 2.5) haste += 0.15;
+      if (t.hotT > s.time) haste += 1; if (sunny('eye')) haste += SUN.haste;
+      return { dmg: 1 + dmg, haste: 1 + haste };
+    };
+    // Løft fra treet som avhenger av hvordan tårnene står
+    const might = t => {
+      let near = 0, high = 0; const kinds = new Set();
+      for (const o of s.towers) { kinds.add(o.type); if (o.lv >= 4) high++; if (o !== t && Math.abs(o.x - t.x) < 2 && Math.abs(o.y - t.y) < 2) near++; }
+      return (1 + 0.01 * rank('legion') * high) * (near ? 1 + 0.02 * rank('team') * near : 1 + 0.12 * rank('solo')) * (1 + 0.01 * rank('mixed') * kinds.size) * (1 + 0.01 * rank('march') * s.wave);
+    };
+    const upCost = t => t.lv + 1 < topLv ? Math.round(listPrice(t.type) * (pk('bygger', 4, 'c') ? 0.9 : 1) * (1 - 0.06 * rank('mentor')) * (1 - 0.08 * rank(t.type + '_x')) * LEVELS[t.lv + 1].cost / 5) * 5 : null;
+    const needsSpec = t => t.lv + 1 === SPEC_LV && !t.spec;
+    const sellValue = t => Math.floor(t.spent * (rank('scrap') ? 1 : 0.7));
+    const towerAt = (x, y) => s.towers.find(t => t.x === x && t.y === y);
+    const canBuild = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && (map.grid[y][x] === '.' || s.gone.includes(x + ',' + y)) && !onPath.has(x + ',' + y) && !towerAt(x, y);
+    const block = (x, y) => { const q = (map.grid[y] || '')[x]; return DIGS[q] && !onPath.has(x + ',' + y) && !s.gone.includes(x + ',' + y) ? q : null; }; // tre eller stein som kan ryddes
+
+    function build(type, x, y) {
+      const d = TOWERS[type], c = d && price(type);
+      if (s.over || !d || !unlocked(type) || s.gold < c || !canBuild(x, y)) return null;
+      const t = { id: s.id++, type, x, y, lv: startLv(type), cool: 0, aim: -Math.PI / 2, last: -9, spent: c, mode: type === 'snipe' ? 'strong' : 'first', spec: null };
+      s.gold -= c; s.free = true; s.towers.push(t); emit('build', { x, y }); return t;
+    }
+    function upgrade(id, spec) {
+      const t = s.towers.find(t => t.id === id), c = t && upCost(t);
+      if (!c || s.gold < c || s.over || (needsSpec(t) && !SPECS[t.type][spec])) return false;
+      if (needsSpec(t)) t.spec = spec;
+      s.gold -= c; t.spent += c; t.lv++; emit('build', { x: t.x, y: t.y }); return true;
+    }
+    function sell(id) {
+      const i = s.towers.findIndex(t => t.id === id);
+      if (i < 0 || s.over) return false;
+      s.gold += sellValue(s.towers[i]); emit('sell', s.towers[i]); s.towers.splice(i, 1); return true;
+    }
+    const clearBonus = n => 18 + n * 4 + 20 * card('income') + 10 * rank('tax') + Math.min(60 * rank('bank'), Math.floor(s.gold * 0.05 * rank('bank'))) + s.towers.reduce((a, t) => a + (t.type === 'horn' && stats(t).income || 0), 0);
+    const canStart = () => !s.over && !s.queue.length && !s.offer;
+    function startWave() {
+      if (!canStart()) return false;
+      if (s.busy) { const g = clearBonus(s.wave) + 15 + 20 * rank('early'); s.gold += g; emit('early', { g }); }
+      s.wave++; s.busy = true; s.guard = rank('shield') + (tal(5, 'g') ? 2 : 0);
+      let n = 0;
+      for (const [type, count, gap, wait, part] of waveGroups(s.wave, last, map.id))
+        for (let i = 0; i < count; i++) s.queue.push({ t: s.time + wait + i * gap, type, w: s.wave, r: n++ % ground.length, part });
+      s.queue.sort((a, b) => a.t - b.t);
+      emit('wave', { n: s.wave }); return true;
+    }
+    function sunrise() {
+      if (s.sun < sunNeed || s.over || !s.foes.length) return false;
+      s.sun = Math.floor(sunNeed * 0.15 * rank('echo')); shine(); s.gold += 20 * rank('mint'); emit('sun', {});
+      if (rank('pulse')) for (const f of s.foes) if (f.y > -0.6) hurt(f, f.max * 0.04 * rank('pulse') / 1.5, true, 'sun', true);
+      return true;
+    }
+    function shine() { s.sunT = sunTime; s.sunN = 0; if (kit.sun === 'roll') s.rolls = ground.map((g, r) => { const p = at(g, g.len - 0.4); return { r, d: g.len - 0.4, x: p.x, y: p.y, hit: [] }; }); }
+    // Det den første kraften gjør så lenge den varer
+    function sunTurn(dt) {
+      if (s.sunT <= 0) { s.rolls = []; return; }
+      if (kit.sun === 'storm' && s.time >= s.sunN) {
+        s.sunN = s.time + SUN.every; let f = null; for (const o of s.foes) if (o.hp > 0 && !o.under && o.y > -0.4 && !(o.zapT > s.time) && (!f || o.hp > f.hp)) f = o; if (!f) return;
+        emit('zap', { pts: [[f.x + 0.5, f.y - 5], [f.x - 0.2, f.y - 2.4], [f.x, f.y]] }); emit('boom', { x: f.x, y: f.y, type: 'frost', r: 0.8 }); f.zapT = s.time + 0.9;
+        for (const o of s.foes.slice()) if (o.hp > 0 && !o.under && Math.hypot(o.x - f.x, o.y - f.y) < 0.8) { o.sh = 0; daze(o, 0.8); hurt(o, o.max * (o.type === 'konge' ? 0.012 : o.type === 'berg' ? 0.08 : 0.12), true, 'sun', true); }
+      }
+      for (const q of s.rolls) {
+        q.d -= SUN.speed * dt; const p = at(ground[q.r], Math.max(0, q.d)); q.x = p.x; q.y = p.y; q.aim = Math.atan2(-p.dy, -p.dx);
+        for (const f of s.foes.slice()) if (f.hp > 0 && !f.under && !FOES[f.type].air && !q.hit.includes(f.id) && Math.hypot(f.x - q.x, f.y - q.y) < 0.75) {
+          q.hit.push(f.id); f.sh = 0; if (f.type !== 'konge') { f.d = Math.max(0.2, f.d - 0.8); daze(f, 1.2); } emit('boom', { x: f.x, y: f.y, type: 'stein', r: 0.4 }); hurt(f, f.max * (f.type === 'konge' ? 0.08 : f.type === 'berg' ? 0.25 : 0.42), true, 'sun', true);
+        }
+      }
+      s.rolls = s.rolls.filter(q => q.d > 0.2);
+    }
+    // dot: skade over tid, går forbi skjoldet
+    function hurt(f, dmg, pierce, src, dot) {
+      if (f.hp <= 0 || f.under && !dot) return;
+      if (f.sh > 0 && !dot) { f.sh--; f.hit = f.jolt = s.time; emit('block', { x: f.x, y: f.y, off: !f.sh }); return; }
+      const armor = f.armor * Math.pow(0.75, card('armor'));
+      let d = pierce ? dmg : Math.max(dmg * 0.25, dmg - armor);
+      d *= matchOf(src, f.type);
+      if (s.sunT > 0) d *= 1 + SUN.more + 0.1 * rank('zeal');
+      if (f.tagT > s.time) d *= 1 + POWERS.mark.more; if (f.netT > s.time) d *= 1 + POWERS.net.more; if (f.hexT > s.time) d *= 1 + POWERS.curse.more;
+      if (f.type === 'konge' || f.type === 'berg') d *= (1 + 0.07 * rank('heavy')) * (1 + 0.3 * card('boss'));
+      if (s.tech) {
+        d *= 1 + 0.1 * rank('h' + f.type); const cold = f.slowT > s.time, sick = f.psnT > s.time;
+        if (f.hp >= f.max) d *= 1 + 0.15 * rank('first'); else if (f.hp < f.max * 0.3) d *= 1 + 0.12 * rank('finish');
+        if (cold) d *= 1 + 0.06 * rank('cold'); if (sick) d *= 1 + 0.06 * rank('tox'); if (cold && sick && rank('storm')) d *= 1.25;
+      }
+      if (TOWERS[src]) { if (f.markT > s.time) d *= 1 + f.mark; if (f.slowT > s.time && pk('magiker', 3, 'g')) d *= 1.2; if (f.curseT > s.time) d *= 1.2; }
+      if (src) s.by[src] = (s.by[src] || 0) + Math.min(d, f.hp);
+      f.hp -= d; f.hit = s.time; if (!dot && !(s.time - f.jolt < 0.2)) f.jolt = s.time; f.seen = s.time + 1.5;
+      if (f.hp <= 0) {
+        const big = f.type === 'konge' || f.type === 'berg', g = earn((f.free ? 1 : FOES[f.type].gold) * share(f) * (big ? 1 + 0.3 * rank('prize') : 1) + rank('hunt') * share(f), tal(3, 'c') && s.hero && !s.hero.back && Math.hypot(s.hero.x - f.x, s.hero.y - f.y) < 3.2 ? 1.5 : pk('skytter', 3, 'c') && src === 'hero' ? 1.5 : pk('aander', 3, 'c') && nearHero(f) ? 1.3 : 1); s.kills++;
+        if (s.sunT <= 0 && !f.free) s.sun = Math.min(sunNeed, s.sun + (f.type === 'konge' ? 10 : share(f)));
+        emit('kill', { x: f.x, y: f.y, type: f.type, g });
+        const h = s.hero; if (h && !h.back && Math.hypot(h.x - f.x, h.y - f.y) < 3.2) { h.xp += f.type === 'konge' ? 12 : (f.type === 'berg' ? 3 : 1) * share(f); while (h.lv < HERO.top && h.xp >= heroNeed(h.lv)) { h.xp -= heroNeed(h.lv); h.lv++; h.hp = heroHp(); emit('level', { x: h.x, y: h.y, lv: h.lv }); } }
+        fell(f);
+        if (f.tagT > s.time) { let n = null, nd = 3; for (const o of s.foes) if (o !== f && o.hp > 0 && !o.under && o.y > -0.4 && !(o.tagT > s.time)) { const q = Math.hypot(o.x - f.x, o.y - f.y) - (o.type === 'konge' || o.type === 'berg' ? 1.5 : 0); if (q < nd) { nd = q; n = o; } } if (n) { n.tagT = f.tagT; emit('tag', { x: n.x, y: n.y }); } }
+        if (f.type === 'dele') for (const k of [-0.22, 0.22]) spawn('unge', f.w, f.r, Math.max(0, f.d + k)).part = f.part;
+      }
+    }
+    const nearHero = f => { const h = s.hero; return !!h && !h.back && Math.hypot(h.x - f.x, h.y - f.y) < (cls === 'aander' ? 4.5 : 3.2); };
+    // Det helten får ut av at en fiende faller
+    function fell(f) {
+      const h = s.hero; if (!h || f.y < -0.5) return;
+      const burst = (r, k) => { emit('spin', { x: f.x, y: f.y, r }); for (const o of s.foes.slice()) if (o !== f && o.hp > 0 && !o.under && Math.hypot(o.x - f.x, o.y - f.y) < r) hurt(o, Math.min(o.max, f.max) * k * (o.type === 'konge' ? 0.3 : 1), true, 'hero', true); };
+      if (f.burnT > s.time && pk('magiker', 3, 'w')) burst(1, 0.15);
+      const hex = f.hexT > s.time && bones().length < boneCap() + 4; if (hex) wake(f.x, f.y);
+      if (cls !== 'aander' || !nearHero(f)) return;
+      if (pk('aander', 1, 'c')) { h.hp = Math.min(heroHp(), h.hp + heroHp() * 0.04); s.cd.ult = Math.max(0, s.cd.ult - 0.5); }
+      if (pk('aander', 5, 'c')) burst(0.9, 0.04);
+      if (!hex && s.time >= (h.raise || 0) && bones().length < boneCap()) { h.raise = s.time + (pk('aander', 3, 'w') ? 0.5 : 1) / (1 + PATH.stats.rate * pts('rate')); wake(f.x, f.y); }
+    }
+    // Åndemanerens hær: går mot strømmen og sperrer veien
+    const bones = () => s.units.filter(u => u.bone), boneCap = () => C.cap + (pk('aander', 1, 'w') ? 2 : 0) + (pk('aander', 5, 'w') ? 3 : 0), boneHp = () => heroHp() * 1.2 * (pk('aander', 1, 'g') ? 1.6 : 1);
+    function wake(x, y) {
+      let b = null, bd = 9; ground.forEach((g, r) => { for (let d = 0.8; d < g.len - 0.5; d += 0.1) { const p = at(g, d), q = Math.hypot(p.x - x, p.y - y); if (q < bd) { bd = q; b = { r, d, p }; } } });
+      if (!b) return; s.units.push({ id: s.id++, bone: 1, r: b.r, d: b.d, x: b.p.x, y: b.p.y, hp: boneHp(), max: boneHp(), end: s.time + (pk('aander', 2, 'w') ? 20 : 12), n: 0, last: -9 }); emit('raise', { x: b.p.x, y: b.p.y });
+    }
+    const chill = (f, k, t) => { f.slow = f.slowT > s.time ? Math.min(f.slow || 1, k) : k; f.slowT = Math.max(f.slowT, s.time + t * (f.type === 'konge' ? 0.5 : 1)); };
+    const daze = (f, t) => { if (f.type !== 'konge' && s.time >= (f.firm || 0)) { f.stunT = s.time + t; f.firm = f.stunT + 1.5 * t; } };
+    const heroSpeed = () => (pk('skytter', 2, 'c') ? 1.4 : 1) * C.speed * (1 + PATH.stats.move * pts('move')), heroReach = () => C.range * (pk('skytter', 1, 'w') ? 1.25 : 1) * (1 + 0.02 * pts('move')), heroRest = () => tal(2, 'g') ? 4 : HERO.rest;
+    const heroNeed = lv => 8 + 6 * lv, heroHp = () => C.hp * (pk('bygger', 1, 'g') ? 1.6 : 1) * (1 + 0.15 * rank('valor')) * (1 + 0.2 * (s.hero.lv - 1)) * (1 + 0.25 * card('hero')) * (1 + PATH.stats.hp * pts('hp')) * (tal(1, 'g') ? 1.5 : 1);
+    const follow = Math.pow(Math.min(tough, 20), 0.75) * Math.pow(Math.max(1, tough / 20), 0.35); // helten følger brettene, men saktere på de siste, så tårnene fortsatt avgjør
+    const patience = Math.max(1.25, Math.min(2, 2 - (tough - 20) * 0.0095)); // 2 ganger normal tid på de første brettene, 1,25 på de siste
+    const heroHit = () => C.dmg * Math.pow(HERO.grow, s.hero.lv - 1) * follow * (1 + 0.06 * rank('dmg')) * (1 + 0.15 * rank('valor')) * (1 + 0.4 * card('hero')) * (1 + PATH.stats.dmg * pts('dmg'));
+    function spawn(type, w, r, d, free) {
+      const q = FOES[type], hp = q.hp * hpScale(w) * (ON.crowd && type !== 'konge' ? CROWD.hp : 1);
+      const f = { id: s.id++, type, w, r, d: d || 0, hp, max: hp, armor: q.armor * (1 + w * 0.05) * (1 - 0.12 * rank('crack')), slowT: 0, hit: -9, v: 0, left: 99, x: 0, y: -9, dx: 0, dy: 1, born: s.time };
+      if (free) f.free = 1; if (type === 'skjold') f.sh = SHIELD_HITS + Math.floor(w / 8);
+      if (type === 'konge' && ON.bosses) { const k = (MOOD[map.id] || {}).boss || 'slow'; f.boss = k === 'all' ? ['call', 'stun', 'rush'][(f.id + w) % 3] : k; f.next = s.time + 7; }
+      if (f.d) Object.assign(f, at((q.air ? sky : ground)[r], f.d)); s.foes.push(f); return f;
+    }
+    // Det sjefen gjør underveis
+    function bossTurn(f) {
+      if (!f.boss || f.y < 0 || sunny('freeze') || sunny('fear')) return;
+      if (f.boss === 'rush') { if (!f.rush && f.hp < f.max * 0.4) { f.rush = 1; emit('rush', { x: f.x, y: f.y }); } return; }
+      if (s.time < f.next) return;
+      if (f.boss === 'call') { f.next = s.time + 8; for (const k of [-0.5, -0.9]) if (f.d + k > 0) spawn('smaa', f.w, f.r, f.d + k, true); emit('call', { x: f.x, y: f.y }); }
+      if (f.boss === 'stun') { const t = s.towers.filter(t => Math.hypot(t.x - f.x, t.y - f.y) < 3 && !(pk('bygger', 4, 'g') && inAura(t)) && !(t.out > s.time)).sort((a, b) => b.spent - a.spent)[0]; f.next = s.time + (t ? 7 : 1); if (t) { t.out = s.time + 3; emit('stun', { x: f.x, y: f.y, tx: t.x, ty: t.y }); } }
+    }
+    // Helt og soldater kan holde igjen fiender på bakken. Tunge og sjefer lar seg ikke stoppe.
+    function holds(f) {
+      if (sunny('fear')) return null;
+      if (!FOES[f.type].air && !f.under && f.y >= 0) for (const u of s.units) if (u.wall && u.hp > 0 && Math.hypot(u.x - f.x, u.y - f.y) < 0.5) { if (f.type !== 'konge') { u.n++; return u; } u.hp -= u.max * 0.6 * STEP; }
+      if (FOES[f.type].air || f.type === 'konge' || f.type === 'berg' && !tal(4, 'g') && !pk('aander', 4, 'g') || f.under || f.y < 0) return null;
+      const h = s.hero; if (h && !h.back && !h.walk && !h.jump && h.n < (tal(1, 'g') || pk('bygger', 2, 'g') ? 3 : C.hold) && !h.dig && (!h.goal || h.goal === f.id) && Math.hypot(h.x - f.x, h.y - f.y) < 0.5) { h.n++; return h; }
+      for (const u of s.units) if (!u.wall && (f.type !== 'berg' || u.bone && pk('aander', 4, 'g')) && u.n < (u.bone && pk('aander', 2, 'g') ? 3 : 2) && Math.hypot(u.x - f.x, u.y - f.y) < 0.42) { u.n++; return u; }
+      return null;
+    }
+    function moveHero(x, y) { const h = s.hero; if (!h || h.back || s.over) return false; h.goal = 0; h.dig = null; h.tx = Math.max(0, Math.min(COLS - 1, x)); h.ty = Math.max(0, Math.min(ROWS - 1, y)); return true; }
+    // Helten jakter på én fiende til den er død eller har sluppet gjennom, eller til spilleren flytter helten
+    function chase(id) { const h = s.hero; if (!h || s.over || !s.foes.some(f => f.id === id && f.hp > 0)) return false; h.goal = id; h.dig = null; return true; }
+    // Helten går bort til et tre eller en stein og rydder den. Det tar tid fra kampen, og går bare framover mens en bølge er i gang.
+    function dig(x, y) {
+      const h = s.hero; if (!ON.dig || !h || h.back || s.over || !block(x, y)) return false; let dx = h.x - x, dy = h.y - y, l = Math.hypot(dx, dy); if (l < 0.1) { dy = 1; dx = 0; l = 1; }
+      moveHero(x + dx / l * 0.62, y + dy / l * 0.62); h.dig = [x, y]; return true;
+    }
+    function roadNear(x, y) { let best = null, bd = 1.3; for (const g of ground) for (let d = 0.6; d < g.len - 0.6; d += 0.1) { const p = at(g, d), q = Math.hypot(p.x - x, p.y - y); if (q < bd) { bd = q; best = p; } } return best; }
+    const fast = () => pk('skytter', 5, 'g') || pk('magiker', 4, 'c') || pk('aander', 4, 'c') ? 0.65 : pk('bygger', 5, 'w') ? 0.6 : 1;
+    const wait = k => k === 'ult' ? C.wait * Math.pow(0.75, card('power')) * fast() : POWERS[kit[k]].wait * (pk('magiker', 3, 'c') ? 0.75 : 1) * Math.pow(0.75, card('power')) * (tal(4, 'c') ? 0.65 : 1);
+    // k er knappen (men eller hit). Hva den gjør, kommer an på helten.
+    function power(k, x, y) {
+      if (!ON.powers || s.over || s.cd[k] > 0) return false;
+      const h = s.hero, a = kit[k], q = POWERS[a], on = () => s.foes.filter(f => f.hp > 0 && !f.under && f.y > -0.6), near = () => on().filter(f => Math.hypot(f.x - x, f.y - y) < q.r + 0.2), road = q.aim === 'road' ? roadNear(x, y) : null;
+      if (q.aim === 'road' && !road) return false;
+      if (a === 'men') { const p = road; for (const q of [-0.34, 0, 0.34]) s.units.push({ id: s.id++, x: p.x + p.dx * q + p.dy * (q ? 0.16 : -0.16), y: p.y + p.dy * q + p.dx * (q ? 0.16 : -0.16), hp: POWERS.men.hp * (tal(4, 'c') ? 1.5 : 1), end: s.time + POWERS.men.time, n: 0, last: -9 }); emit('men', { x: p.x, y: p.y }); }
+      else if (a === 'hit' || a === 'fire') { s.bombs.push({ x, y, t: s.time + q.fall, k: a }); emit('fall', { x, y }); }
+      else if (a === 'leap') { if (!h || h.back) return false; x = Math.max(0, Math.min(COLS - 1, x)); y = Math.max(0, Math.min(ROWS - 1, y)); moveHero(x, y); h.jump = { x: h.x, y: h.y, tx: x, ty: y, t: s.time }; h.aim = Math.atan2(y - h.y, x - h.x); emit('jump', { x: h.x, y: h.y }); }
+      else if (a === 'net') { s.traps.push({ id: s.id++, k: 'net', x: road.x, y: road.y, r: q.r, n: q.n, end: s.time + q.time }); emit('men', { x: road.x, y: road.y }); }
+      else if (a === 'wall') { const hp = q.hp * (1 + 0.06 * s.wave); s.units.push({ id: s.id++, wall: 1, x: road.x, y: road.y, aim: Math.atan2(road.dy, road.dx), hp, max: hp, end: s.time + q.time, n: 0, last: -9 }); emit('men', { x: road.x, y: road.y }); }
+      else if (a === 'mark') { const f = near().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, q.n); if (!f.length) return false; for (const o of f) { o.tagT = s.time + q.time; emit('tag', { x: o.x, y: o.y }); } }
+      else if (a === 'portal') { const hit = near(); if (!hit.length) return false; for (const f of hit) { const way = (FOES[f.type].air ? sky : ground)[f.r]; f.d = Math.max(0.3, f.d - q.back * (f.type === 'konge' ? 0.4 : 1)); f.sh = 0; Object.assign(f, at(way, f.d)); f.left = (way.len - f.d) / FOES[f.type].speed; daze(f, 0.6); emit('warp', { x, y, tx: f.x, ty: f.y }); } emit('gate', { x, y, r: q.r }); }
+      else if (a === 'over') { const t = s.towers.filter(t => t.type !== 'horn' && Math.hypot(t.x - x, t.y - y) < q.r).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (!t) return false; t.hotT = s.time + q.time; t.out = 0; emit('hot', { x: t.x, y: t.y }); }
+      else if (a === 'curse') { const hit = near(); if (!hit.length) return false; for (const f of hit) f.hexT = s.time + q.time; emit('hex', { x, y, r: q.r }); }
+      else if (a === 'soul') { const all = bones(); if (!all.length || !on().length) return false; const d = heroHit() * 3; for (const u of all) { emit('soul', { x: u.x, y: u.y, r: q.r }); for (const f of on()) if (Math.hypot(f.x - u.x, f.y - u.y) < q.r) { f.sh = 0; hurt(f, d + f.max * (f.type === 'konge' ? 0.015 : f.type === 'berg' ? 0.09 : 0.16), true, 'hit', true); } } s.units = s.units.filter(u => !u.bone); }
+      s.cd[k] = wait(k); return true;
+    }
+    function land(h) {
+      const q = POWERS.leap; h.jump = null; h.last = s.time; emit('hit', { x: h.x, y: h.y, r: q.r });
+      for (const f of s.foes.slice()) if (f.hp > 0 && !f.under && f.y > -0.6 && Math.hypot(f.x - h.x, f.y - h.y) < q.r + 0.2) { f.sh = 0; daze(f, 1.5); hurt(f, heroHit() * 1.5 + f.max * (f.type === 'konge' ? 0.04 : f.type === 'berg' ? 0.16 : 0.27), true, 'hit', true); }
+    }
+    function trapTurn(dt) {
+      for (const q of s.traps) for (const f of s.foes.slice()) {
+        if (f.hp <= 0 || f.under || f.y < -0.4 || Math.hypot(f.x - q.x, f.y - q.y) > q.r) continue;
+        if (q.k === 'fire') { f.burnT = Math.max(f.burnT || 0, s.time + 0.1); if (!(f.burn > 0)) f.burn = 0; hurt(f, f.max * (f.type === 'konge' ? 0.008 : 0.06) * dt, true, 'men', true); }
+        else if (q.n > 0 && !FOES[f.type].air && !(f.netT > s.time - 3)) { q.n--; emit('snare', { x: f.x, y: f.y }); if (f.type === 'konge') { f.netT = s.time; chill(f, 0.5, 6); } else f.netT = s.time + POWERS.net.hold * (f.type === 'berg' ? 0.6 : 1); hurt(f, f.max * POWERS.net.dmg * (f.type === 'konge' ? 0.15 : f.type === 'berg' ? 0.6 : 1), true, 'men', true); }
+      }
+      s.traps = s.traps.filter(q => q.end > s.time && q.n !== 0);
+    }
+    // Angrepet spilleren utløser selv. Hver helt har sitt eget.
+    function ult() {
+      const h = s.hero; if (!ON.heroes || !h || h.back || s.over || s.cd.ult > 0 || !s.foes.some(f => f.y > -0.6)) return false;
+      const on = s.foes.filter(f => f.hp > 0 && !f.under && f.y > -0.6), near = r => on.filter(f => Math.hypot(f.x - h.x, f.y - h.y) < r), d = heroHit(); h.last = s.time;
+      if (cls === 'kriger') { emit('ult', { x: h.x, y: h.y, r: 2, k: cls }); for (const f of near(2)) { f.sh = 0; hurt(f, d * 3.5, true, 'hero'); daze(f, 1.5); } }
+      else if (cls === 'skytter') { const hit = near(5.5).sort((a, b) => a.left - b.left).slice(0, pk('skytter', 5, 'g') ? 16 : 8); if (!hit.length) return false; emit('ult', { x: h.x, y: h.y, r: 1, k: cls }); for (const f of hit) { emit('bolt', { x: h.x, y: h.y, tx: f.x, ty: f.y, k: cls }); f.sh = 0; hurt(f, d * 4 + f.max * (f.type === 'konge' ? 0.01 : 0.1), true, 'hero'); } }
+      else if (cls === 'magiker') { const ice = pk('magiker', 5, 'g'), r = ice ? 4 : 2.7, hit = near(r); if (!hit.length) return false; emit('ult', { x: h.x, y: h.y, r, k: cls }); for (const f of hit) { chill(f, 0.25, ice ? 5 : 3); daze(f, 1.2); hurt(f, d * 2 + (pk('magiker', 5, 'w') ? f.max * (f.type === 'konge' ? 0.05 : 0.25) : 0), true, 'hero', true); } }
+      else if (cls === 'bygger') { const most = pk('bygger', 3, 'w') ? 2 : 1; while (s.guns.length >= most) s.guns.shift(); s.guns.push({ id: s.id++, x: h.x, y: Math.max(0, h.y - 0.05), end: s.time + (pk('bygger', 2, 'w') ? 40 : 25), cool: 0.4, aim: 0, last: -9 }); emit('ult', { x: h.x, y: h.y, r: 0.8, k: cls }); }
+      else { emit('ult', { x: h.x, y: h.y, r: 1.6, k: cls }); for (const u of bones()) { u.hp = u.max; u.rage = s.time + 8; } for (let i = 0; i < 4 && bones().length < boneCap() + 2; i++) { const a = i * 1.571; wake(h.x + Math.cos(a) * 0.8, h.y + Math.sin(a) * 0.8); s.units[s.units.length - 1].rage = s.time + 8; } }
+      s.cd.ult = wait('ult'); return true;
+    }
+    // Slag eller skudd fra helten
+    function heroAct(h, f) {
+      const n = h.hits, d = heroHit(), big = f.type === 'konge' || f.type === 'berg', open = o => o.hp > 0 && !o.under && o.y > -0.6;
+      if (cls === 'skytter') {
+        const more = 1 + (pk('skytter', 1, 'g') ? 1 : 0) + (pk('skytter', 4, 'g') ? 1 : 0), list = [f, ...s.foes.filter(o => o !== f && open(o) && Math.hypot(o.x - h.x, o.y - h.y) < heroReach()).sort((a, b) => a.left - b.left)].slice(0, more);
+        list.forEach((o, i) => {
+          const heavy = o.type === 'konge' || o.type === 'berg', quick = FOES[o.type].air || o.type === 'varg'; let k = i ? 0.6 : 1;
+          if (quick) k *= 1.4 * (pk('skytter', 2, 'g') ? 1.6 : 1); if (heavy && pk('skytter', 4, 'w')) k *= 1.6; if (!i && pk('skytter', 5, 'w') && n % 8 === 0) k *= 5; else if (!i && pk('skytter', 2, 'w') && n % 3 === 0) k *= 2;
+          emit('bolt', { x: h.x, y: h.y, tx: o.x, ty: o.y, k: cls, big: k >= 2 });
+          if (pk('skytter', 1, 'c')) { o.mark = pk('skytter', 5, 'c') ? 0.25 : 0.12; o.markT = s.time + 3; } if (pk('skytter', 3, 'g')) chill(o, 0.75, 1);
+          hurt(o, d * k, true, 'hero'); if (o.hp > 0 && o.type !== 'konge' && o.hp < o.max * 0.25 && pk('skytter', 3, 'w')) hurt(o, o.hp * 9, true, 'hero', true);
+        });
+      } else if (cls === 'magiker') {
+        const cast = (o, k) => {
+          const ice = n % 2 === 0, r = C.splash * (pk('magiker', 2, 'w') ? 1.35 : 1); emit('bolt', { x: h.x, y: h.y, tx: o.x, ty: o.y, k: ice ? 'ice' : 'fire', r });
+          for (const q of s.foes.slice()) if (open(q) && Math.hypot(q.x - o.x, q.y - o.y) < r) {
+            const hot = q.burnT > s.time && pk('magiker', 4, 'w') ? 1.5 : 1;
+            if (ice) chill(q, pk('magiker', 1, 'g') ? 0.4 : 0.55, pk('magiker', 2, 'g') ? 3.2 : 1.6); else { q.burn = Math.max(q.burnT > s.time ? q.burn : 0, d * 0.5 * k); q.burnT = s.time + (pk('magiker', 1, 'w') ? 4 : 2); }
+            if (pk('magiker', 4, 'g') && n % 4 === 0) daze(q, 1); hurt(q, d * k * hot, true, 'hero');
+          }
+        };
+        cast(f, 1); if (pk('magiker', 5, 'c') && n % 3 === 0) cast(f, 1);
+        if (pk('magiker', 2, 'c')) { const o = s.foes.find(o => open(o) && Math.hypot(o.x - f.x, o.y - f.y) > C.splash && Math.hypot(o.x - h.x, o.y - h.y) < heroReach() + 1); if (o) cast(o, 0.6); }
+      } else if (cls === 'aander') { emit('bolt', { x: h.x, y: h.y, tx: f.x, ty: f.y, k: cls }); hurt(f, d, true, 'hero'); }
+      else if (cls === 'bygger') { emit('slash', { x: f.x, y: f.y }); hurt(f, d, true, 'hero'); }
+      else {
+        const hard = tal(3, 'w') && n % 4 === 0, spin = tal(4, 'w') && n % 5 === 0; emit('slash', { x: f.x, y: f.y, big: hard }); if (spin) emit('spin', { x: h.x, y: h.y, r: 1.3 });
+        for (const o of s.foes.slice()) if (open(o)) { const k = o === f ? 1 : spin && Math.hypot(o.x - h.x, o.y - h.y) < 1.4 ? 1.5 : tal(1, 'w') && Math.hypot(o.x - f.x, o.y - f.y) < 0.9 ? 0.3 : 0; if (k) hurt(o, d * (hard ? 2.2 : 1) * k * (tal(2, 'w') && (o.type === 'konge' || o.type === 'berg') ? 1.4 : 1), true, 'hero'); }
+      }
+    }
+    // Byggmesterens lille tårn
+    function gunTurn(g, dt) {
+      if ((g.cool -= dt) > 0) return; let f = null; for (const o of s.foes) if (o.hp > 0 && !o.under && o.y > -0.6 && Math.hypot(o.x - g.x, o.y - g.y) < 2.8 && (!f || o.left < f.left)) f = o; if (!f) { g.cool = 0; return; }
+      g.cool = 0.5 / (1 + PATH.stats.rate * pts('rate')); g.last = s.time; g.aim = Math.atan2(f.y - g.y, f.x - g.x); const d = heroHit() * 0.55 * (pk('bygger', 1, 'w') ? 1.5 : 1); emit('bolt', { x: g.x, y: g.y - 0.2, tx: f.x, ty: f.y, k: 'bygger' });
+      if (pk('bygger', 4, 'w')) { for (const o of s.foes.slice()) if (o !== f && o.hp > 0 && !o.under && Math.hypot(o.x - f.x, o.y - f.y) < 0.9) hurt(o, d * 0.4, true, 'hero'); } hurt(f, d, true, 'hero');
+    }
+    function tickHelp(dt) {
+      if (s.busy) for (const k in s.cd) s.cd[k] = Math.max(0, s.cd[k] - dt);
+      for (const b of s.bombs) if (b.t <= s.time) { b.done = 1; emit('hit', { x: b.x, y: b.y, r: POWERS.hit.r }); if (b.k === 'fire') s.traps.push({ id: s.id++, k: 'fire', x: b.x, y: b.y, r: POWERS.fire.r, end: s.time + POWERS.fire.time }); for (const f of s.foes) if (!f.under && Math.hypot(f.x - b.x, f.y - b.y) < POWERS.hit.r + 0.2) { f.sh = 0; hurt(f, f.max * (f.type === 'konge' ? 0.07 : f.type === 'berg' ? 0.25 : 0.45) * (b.k === 'fire' ? 0.65 : 1), true, b.k === 'fire' ? 'men' : 'hit', true); } }
+      s.bombs = s.bombs.filter(b => !b.done); trapTurn(dt); sunTurn(dt); for (const g of s.guns) gunTurn(g, dt); s.guns = s.guns.filter(g => g.end > s.time);
+      for (const u of s.units) if (u.bone) {
+        if (u.hp <= 0 && !u.again && pk('aander', 5, 'g')) { u.again = 1; u.hp = u.max / 2; emit('raise', { x: u.x, y: u.y }); }
+        if (u.hp <= 0 && pk('aander', 3, 'g')) { emit('spin', { x: u.x, y: u.y, r: 1 }); for (const f of s.foes.slice()) if (f.hp > 0 && !f.under && Math.hypot(f.x - u.x, f.y - u.y) < 1) hurt(f, f.max * (f.type === 'konge' ? 0.02 : 0.08), true, 'hero', true); }
+        const big = !u.n && s.foes.find(f => (f.type === 'konge' || f.type === 'berg') && f.hp > 0 && !f.under && Math.hypot(f.x - u.x, f.y - u.y) < 0.8); // tunge og sjefer lar seg ikke stoppe, men hjelperne går løs på dem
+        if (big) { u.last = s.time; u.aim = Math.atan2(big.y - u.y, big.x - u.x); u.walk = true; const g = ground[u.r]; u.d = Math.min(g.len - 0.5, u.d + big.v * dt); const p = at(g, u.d); u.x = p.x + (u.id % 3 - 1) * 0.2; u.y = p.y + (u.id % 2 - 0.5) * 0.3; hurt(big, heroHit() * 4 * (pk('aander', 4, 'w') ? 1.6 : 1) * (u.rage > s.time ? 1.6 : 1) * dt, true, 'hero', true); }
+        else if (!u.n && u.d > 1) { u.d -= 0.9 * dt; const p = at(ground[u.r], u.d); u.x = p.x + (u.id % 3 - 1) * 0.12; u.y = p.y + (u.id % 2 - 0.5) * 0.14; u.aim = Math.atan2(-p.dy, -p.dx); u.walk = true; } else u.walk = false;
+      }
+      s.units = s.units.filter(u => u.end > s.time && u.hp > 0);
+      const h = s.hero; if (!h) return;
+      if (h.jump && !h.back) { const j = h.jump, k = Math.min(1, (s.time - j.t) / POWERS.leap.fly); h.x = j.x + (j.tx - j.x) * k; h.y = j.y + (j.ty - j.y) * k; h.up = Math.sin(k * Math.PI) * 1.3; if (k >= 1) { h.up = 0; land(h); } return; }
+      const prey = h.goal ? s.foes.find(f => f.id === h.goal && f.hp > 0 && !f.out) : null; if (h.goal && !prey) { h.goal = 0; h.tx = h.x; h.ty = h.y; }
+      if (h.back) { if (s.time >= h.back) { h.back = 0; h.hp = heroHp(); emit('hero', { x: h.x, y: h.y }); } return; }
+      if (h.hp <= 0) { h.back = s.time + heroRest(); h.walk = false; emit('down', { x: h.x, y: h.y }); return; }
+      if (s.time - h.busy > 3) h.hp = Math.min(heroHp(), h.hp + heroHp() * (tal(2, 'g') ? 0.16 : 0.08) * dt);
+      if (prey) { const d = Math.hypot(prey.x - h.x, prey.y - h.y), k = Math.max(0, 1 - (C.far ? heroReach() * 0.8 : 0.33) / d) || 0; h.tx = Math.max(0, Math.min(COLS - 1, h.x + (prey.x - h.x) * k)); h.ty = Math.max(0, Math.min(ROWS - 1, h.y + (prey.y - h.y) * k)); } // stopper rett ved fienden
+      const dx = h.tx - h.x, dy = h.ty - h.y, l = Math.hypot(dx, dy); h.walk = l > (prey ? prey.v > 0 ? 0.0004 : 0.12 : 0.03);
+      if (h.walk) { const go = Math.min(l, heroSpeed() * dt); h.x += dx / l * go; h.y += dy / l * go; h.aim = Math.atan2(dy, dx); if (!prey && !pk('skytter', 2, 'c')) return; }
+      if (h.dig) {
+        const [x, y] = h.dig, q = block(x, y), k = x + ',' + y; if (!q) { h.dig = null; return; } h.aim = Math.atan2(y - h.y, x - h.x); if (!s.busy) return;
+        s.work[k] = (s.work[k] || 0) + dt * (tal(2, 'c') || cls === 'bygger' ? 2 : 1); if ((h.cool -= dt) <= 0) { h.cool = 0.6; h.last = s.time; emit('chop', { x, y, q }); }
+        if (s.work[k] >= DIGS[q].time) { delete s.work[k]; s.gone.push(k); const g = Math.round(DIGS[q].gold * (tal(2, 'c') ? 1.5 : 1)); s.gold += g; h.dig = null; emit('dug', { x, y, q, g }); }
+        return;
+      }
+      if ((h.cool -= dt) > 0) return;
+      let f = null, bd = Infinity; const reach = heroReach();
+      for (const o of prey ? [prey] : s.foes) if (o.hp > 0 && !o.under && o.y > -0.6) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (d >= reach) continue; const v = cls === 'skytter' ? o.left : cls === 'magiker' ? -s.foes.filter(q => q.hp > 0 && Math.hypot(q.x - o.x, q.y - o.y) < C.splash).length + o.left * 0.01 : d; if (v < bd) { bd = v; f = o; } }
+      if (!f) { h.cool = 0; return; }
+      h.cool = 1 / C.rate / (1 + PATH.stats.rate * pts('rate')) / (tal(5, 'w') ? 1.3 : 1) / (pk('magiker', 1, 'c') ? 1.2 : 1); h.last = s.time; h.aim = Math.atan2(f.y - h.y, f.x - h.x); h.hits = (h.hits || 0) + 1; heroAct(h, f);
+    }
+    // Kort: to vanlige og ett vanskelig. Trekkes av et tall i lagringen, så et lagret spill gir samme kort.
+    const roll = () => (s.seed = (s.seed * 48271) % 2147483647) / 2147483647;
+    function deal() {
+      const pool = [...Object.keys(TOWERS).filter(t => unlocked(t)).map(t => 't_' + t), ...CARDS.filter(c => (ON.hero || c !== 'hero') && (ON.powers || c !== 'power'))], out = [];
+      while (out.length < 2) out.push(pool.splice(Math.floor(roll() * pool.length), 1)[0]);
+      s.offer = [...out, RISKS[Math.floor(roll() * RISKS.length)]]; emit('cards', {});
+    }
+    function pickCard(i) {
+      const c = s.offer && s.offer[i]; if (!c) return false;
+      s.offer = null; s.cards.push(c); if (c === 'gold') s.gold += 60 + 14 * s.wave; if (c === 'life') s.lives += has('life') ? 1 : 5; emit('card', { id: c }); return true;
+    }
+    function strike(f, st) { // alt et treff gjør med én fiende
+      const king = f.type === 'konge', big = st.big && (king || f.type === 'berg') ? st.big : 1;
+      if (st.acid && !f.acid) { f.acid = 1; f.armor *= 0.4; }
+      if (st.dot) { f.psn = f.psnT > s.time ? Math.max(f.psn, st.dmg) : st.dmg; f.psnT = s.time + st.dot; f.psnBy = st.src; f.seen = s.time + 1.5; }
+      else hurt(f, st.dmg * big, st.pierce, st.src);
+      if (st.slow) { f.slow = f.slowT > s.time ? Math.min(f.slow || 1, st.slow) : st.slow; f.slowT = s.time + st.slowT * (king ? 0.5 : 1); }
+      if (st.stun && !king && s.time >= (f.firm || 0)) { f.stunT = s.time + st.stun; f.firm = f.stunT + 1.5 * st.stun; } // etter en lammelse tåler fienden den neste en stund, så ingen låses fast
+    }
+    function blast(x, y, st) {
+      for (const f of s.foes) {
+        if (f.hp <= 0 || f.under || (FOES[f.type].air ? !st.air : !st.ground)) continue;
+        if (Math.hypot(f.x - x, f.y - y) <= st.splash + FOES[f.type].size * 0.5) strike(f, st);
+      }
+    }
+    function pick(t, st, skip) {
+      let best = null, score = -Infinity;
+      for (const f of s.foes) {
+        if (f.hp <= 0 || f.under || f.y < -0.6 || (skip && skip.includes(f)) || (FOES[f.type].air ? !st.air : !st.ground)) continue;
+        const d = Math.hypot(f.x - t.x, f.y - t.y);
+        if (d > st.range || f.type === 'skygge' && !f.shown && d > SEE_R && !sunny('eye')) continue;
+        let v = t.mode === 'strong' ? f.hp : t.mode === 'near' ? -d : -f.left;
+        if (st.slow && t.mode === 'first' && f.slowT > s.time + 0.4) v -= 100;
+        if (st.dot && t.mode === 'first' && f.psnT > s.time + 1) v -= 100;
+        if (v > score) { score = v; best = f; }
+      }
+      return best;
+    }
+    function fire(t, st, f, up) {
+      t.aim = Math.atan2(f.y - t.y, f.x - t.x); t.last = s.time; emit('shot', { type: t.type });
+      if (st.pulse) { blast(t.x, t.y, { ...st, splash: st.range }); emit('pulse', { x: t.x, y: t.y, r: st.range }); return; }
+      if (st.chain) {
+        const pts = [[t.x, t.y - 0.45]], seen = new Set(); let cur = f, dmg = st.dmg;
+        for (let i = 0; i < st.chain && cur; i++) {
+          seen.add(cur.id); pts.push([cur.x, cur.y]); hurt(cur, dmg, true, 'lyn'); dmg *= 0.75 + 0.07 * rank('arc');
+          let nx = null, nd = 1.6;
+          for (const o of s.foes) {
+            const d = Math.hypot(o.x - cur.x, o.y - cur.y);
+            if (o.hp > 0 && !o.under && !seen.has(o.id) && o.y > -0.6 && d < nd) { nd = d; nx = o; }
+          }
+          cur = nx;
+        }
+        emit('zap', { pts }); return;
+      }
+      const p = { id: s.id++, type: t.type, lv: t.lv, spec: t.spec, up, x: t.x, y: t.y - 0.3, tx: f.x, ty: f.y, target: f.id, gone: 0 };
+      if (t.type === 'stein') { // sikter dit fienden kommer til å være
+        const go = Math.hypot(f.x - t.x, f.y - t.y) / st.speed;
+        const q = sunny('freeze') ? f : at(ground[f.r], Math.max(0, Math.min(ground[f.r].len, f.d + f.v * go)));
+        p.tx = q.x; p.ty = q.y; p.target = 0;
+      }
+      p.full = Math.max(0.01, Math.hypot(p.tx - p.x, p.ty - p.y)); s.shots.push(p);
+    }
+    function tick() {
+      if (s.over) return;
+      const dt = STEP; s.time += dt;
+      if (s.sunT > 0) s.sunT = Math.max(0, s.sunT - dt);
+      while (s.queue.length && s.queue[0].t <= s.time) {
+        const q = s.queue.shift(); spawn(q.type, q.w, q.r).part = q.part; if (q.type === 'konge') emit('boss', {});
+      }
+      for (const u of s.units) u.n = 0; if (s.hero) s.hero.n = 0;
+      const horns = s.towers.filter(t => t.type === 'horn').map(t => [t.x, t.y, stats(t).range]), pace = (1 - 0.03 * rank('mud')) * Math.pow(0.94, card('slow')) * (1 + 0.12 * card('r_speed')) * (has('hard') ? 1.1 : 1), fresh = s.foes.slice();
+      if (s.hero && !s.hero.back) horns.push([s.hero.x, s.hero.y, 2]); for (const u of s.units) horns.push([u.x, u.y, 1]);
+      for (const f of fresh) {
+        if (f.hp <= 0) continue;
+        const d = FOES[f.type], route = (d.air ? sky : ground)[f.r], stuck = f.slowT > s.time || f.stunT > s.time || f.netT > s.time || sunny('freeze') || sunny('fear');
+        if (f.type === 'konge') bossTurn(f);
+        if (f.type === 'grave') f.under = !stuck && !f.stop && f.d > 1 && route.len - f.d > 1.5 && (s.time - f.born + f.id * 0.37) % DIG.cycle < DIG.under;
+        if (f.type === 'skygge') f.shown = f.seen > s.time || horns.some(q => Math.hypot(q[0] - f.x, q[1] - f.y) <= q[2]);
+        if (f.type === 'lege' && f.y > -0.5 && s.time >= (f.next || 0)) { f.next = s.time + 1.2; let any = false; for (const o of s.foes) if (o !== f && o.hp > 0 && o.hp < o.max && !(o.cured > s.time) && Math.hypot(o.x - f.x, o.y - f.y) < HEAL_R) { o.cured = s.time + 1.1; o.hp = Math.min(o.max, o.hp + o.max * (o.type === 'konge' ? 0.012 : 0.07)); any = true; } if (any) emit('heal', { x: f.x, y: f.y }); }
+        const wall = holds(f); f.stop = !!wall;
+        if (wall && wall === s.hero && tal(3, 'g')) hurt(f, f.max * 0.1 * dt, true, 'hero', true);
+        if (wall) { wall.hp -= (4 + 3 * d.hurt) * (1 + 0.03 * f.w) * dt; wall.busy = s.time; if (wall.bone) { wall.last = s.time; wall.aim = Math.atan2(f.y - wall.y, f.x - wall.x); if (pk('aander', 2, 'c')) f.curseT = s.time + 1; hurt(f, (heroHit() * 1.8 * (pk('aander', 4, 'w') ? 1.6 : 1) + f.max * 0.02) * (wall.rage > s.time ? 1.6 : 1) * dt, true, 'hero', true); } else if (wall.wall) wall.last = s.time; else if (!wall.rate && wall.end) { wall.last = s.time; wall.aim = Math.atan2(f.y - wall.y, f.x - wall.x); hurt(f, f.max * 0.04 * dt, true, 'men', true); } }
+        // En fiende som har brukt mye lengre tid enn veien tar, lar seg gradvis ikke bremse (se patience)
+        const grit = Math.max(0, Math.min(1, (s.time - f.born) * d.speed / route.len - patience)), slowed = f.slowT > s.time ? (f.slow || 0.5) + (1 - (f.slow || 0.5)) * grit : 1;
+        f.v = sunny('freeze') || wall ? 0 : sunny('fear') ? -d.speed * SUN.back * (f.type === 'konge' ? 0.4 : 1) : (f.stunT > s.time || f.netT > s.time) && grit < 1 ? 0 : d.speed * pace * (f.rush ? 2 : 1) * (f.under ? DIG.speed : 1) * slowed;
+        if (pk('bygger', 5, 'g') && nearHero(f)) f.v *= 0.65; if (f.burnT > s.time) hurt(f, f.burn * dt, true, 'hero', true);
+        if (f.psnT > s.time) hurt(f, f.psn * dt, true, f.psnBy, true);
+        f.d = Math.max(f.v < 0 ? Math.min(f.d, 0.1) : -9, f.d + f.v * dt); f.left = (route.len - f.d) / d.speed;
+        Object.assign(f, at(route, f.d)); if (f.v < 0) { f.dx = -f.dx; f.dy = -f.dy; } const w = ON.spread ? WIDE[f.type] ?? 0.17 : 0; f.x += (f.id * 0.618 % 1 - 0.5) * 2 * w; f.y += (f.id * 0.755 % 1 - 0.5) * 2 * w;
+        if (f.hp > 0 && f.d >= route.len) {
+          f.hp = 0; f.out = true; const n = s.guard ? 0 : f.type === 'konge' && rank('keep') ? 5 : d.hurt; s.guard = Math.max(0, (s.guard || 0) - 1);
+          if (n) s.leaks[f.type] = (s.leaks[f.type] || 0) + 1; s.lives = Math.max(0, s.lives - n); emit('leak', { n });
+        }
+      }
+      tickHelp(dt);
+      for (const t of s.towers) {
+        if (t.type === 'horn') continue;
+        if (t.out > s.time) continue; t.cool -= dt; if (t.cool > 0) continue;
+        const st = stats(t); if (sunny('eye')) st.range *= SUN.range; const f = pick(t, st);
+        if (!f) { t.cool = 0; continue; }
+        const up = boostFor(t), hit = [f]; up.dmg *= might(t); t.n = (t.n || 0) + 1; if (rank('crit') && t.n % (11 - 2 * rank('crit')) === 0) up.dmg *= 2; st.dmg *= up.dmg;
+        for (let i = 1; i < (st.multi || 1); i++) { const o = pick(t, st, hit); if (o) hit.push(o); }
+        hit.forEach(o => fire(t, st, o, up.dmg)); t.cool = 1 / st.rate / up.haste;
+      }
+      for (const p of s.shots) {
+        const st = stats(p); st.dmg *= p.up || 1; const f = p.target && s.foes.find(f => f.id === p.target);
+        if (f && f.hp > 0) { p.tx = f.x; p.ty = f.y; }
+        const dx = p.tx - p.x, dy = p.ty - p.y, l = Math.hypot(dx, dy), go = st.speed * dt; p.gone += go;
+        if (l <= go) {
+          p.done = true;
+          if (st.splash) { blast(p.tx, p.ty, st); emit('boom', { x: p.tx, y: p.ty, type: p.type, r: st.splash }); }
+          else if (f && f.hp > 0) strike(f, st);
+        } else { p.x += dx / l * go; p.y += dy / l * go; }
+      }
+      s.shots = s.shots.filter(p => !p.done); s.foes = s.foes.filter(f => f.hp > 0);
+      if (s.lives <= 0 && rank('stand') && !s.stood && !has('life')) { s.stood = true; s.lives = 5; shine(); emit('stand', {}); }
+      if (s.lives <= 0) { s.over = 'lost'; emit('lose', {}); return; }
+      const clearOf = n => !s.queue.some(q => q.w <= n) && !s.foes.some(f => f.w <= n);
+      while (s.tech && s.paid < s.wave && clearOf(s.paid + 1)) { s.paid++; const q = gemsFor(map.id, s.paid, s.round) * (1 + 0.1 * rank('luck')) * xpRate() + (s.luck || 0) + 1e-9, g = Math.floor(q); s.luck = q - g; emit('beat', { n: s.paid, g }); if (ON.cards && s.paid % 5 === 0 && (s.paid < last || s.endless) && !s.offer) deal(); }
+      if (s.busy && !s.queue.length && !s.foes.length) {
+        s.busy = false; if (rank('repair') && !has('life') && s.wave % (6 - rank('repair')) === 0) s.lives++; if (pk('bygger', 3, 'g') && !has('life') && s.wave % 3 === 0) s.lives++;
+        const g = clearBonus(s.wave); s.gold += g; emit('clear', { g });
+        if (s.wave >= last && !s.endless) { s.over = 'won'; emit('win', {}); }
+      }
+    }
+    return {
+      s, map, onPath, stats, upCost, needsSpec, boostFor, unlocked, price, startLv, sunNeed, topLv, last, sellValue, towerAt, canBuild, build, upgrade, sell, canStart, startWave, sunrise, tick,
+      nextWave: () => waveGroups(s.wave + 1, last, map.id),
+      setMode(id, m) { const t = s.towers.find(t => t.id === id); if (t) t.mode = m; },
+      keepGoing() { if (s.over === 'won') { s.over = null; s.endless = true; } },
+      advance(sec) { acc = Math.min(acc + sec, 0.25); while (acc >= STEP) { tick(); acc -= STEP; } },
+      owned: type => !s.tech || !TECH[type] || rank(type) > 0, moveHero, chase, dig, block, heroHp: () => s.hero ? heroHp() : 0, heroHit: () => heroHit(), heroRest, menHp: () => POWERS.men.hp * (tal(4, 'c') ? 1.5 : 1), tal,  heroNeed, power, kit, sunny, ult, inAura, pk, roadNear, wait, pickCard, xpRate, kindsFull,
+      stars: () => { const k = s.lives / s.life0; return k >= 0.9 ? 3 : k >= 0.5 ? 2 : 1; },
+      drain() { const e = events; events = []; return e; },
+      save: () => JSON.parse(JSON.stringify(s))
+    };
+  }
+  return { ON, HEROES, heroOpen, heroXp, GOOD, matchOf, goodFor, CROWD, MOOD, HERO, DIGS, POWERS, KITS, OLDKIT, SUNS, CHALLENGES, CARDS, RISKS, RISK_XP, HEAL_R, SEE_R, PATH, heroPts, heroLevel, heroWay, heroCost, heroSpent, talentsOpen, starXp, challengeXp, create, MAPS, TOWERS, FOES, LEVELS, SPECS, SPEC_LV, COLS, ROWS, TECH, needOf, techCost, techMet, techOpen, techSpent, upgradeProgress, moreMaps, mergeProgress, openTo, gemsFor, firstWin, keyOf, roundOpen, openTo2, STEP };
+});

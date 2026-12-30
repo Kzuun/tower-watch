@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS players (
+  id TEXT PRIMARY KEY,
+  code_hash TEXT UNIQUE,
+  google_sub TEXT UNIQUE,
+  rev INTEGER NOT NULL DEFAULT 0,
+  data TEXT,
+  saved INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL,
+  expires INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS sessions_player ON sessions (player_id);
