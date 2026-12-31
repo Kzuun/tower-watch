@@ -219,6 +219,7 @@
         if (e.e === 'shot') snd(e.type);
         else if (e.e === 'zap') fx.push({ t: 'z', pts: e.pts.map(p => [p[0] * U + U / 2, p[1] * U + U / 2]), life: .22, max: .22 }), e.pts.slice(1).forEach(p => sparks(p[0] * U + U / 2, p[1] * U + U / 2, Math.random() * 6.3, '#fff3a0', 3, 90));
         else if (e.e === 'pulse') fx.push({ t: 'f', x, y, r: e.r * U, a: Math.random() * 6.3, life: .42, max: .42 });
+        else if (e.e === 'ember') { for (const p of e.pts) drops(p[0] * U + U / 2, p[1] * U + U / 2, A.EMBERS[e.hot ? 1 : 0], 4, 30, 1.8, 60); snd('gift'); }
         else if (e.e === 'oil') { for (const p of e.pts) { const X = p[0] * U + U / 2, Y = p[1] * U + U / 2; stain(p[0], p[1], 12, 'oil'); drops(X, Y, [A.OILS[1], A.OILS[2], A.OILS[1], A.OILS[0]], 6, 42, 2.5, 80); } snd('gift'); }
         else if (e.e === 'land') { if (e.type === 'gift') { stain(e.x, e.y, 9, 'gift'); drops(x, y, ['#a6e63c', '#dcf7a0', '#4f8a1c'], 5, 40, 2.4, 70); } else { sparks(x, y - 6, e.a, theme === 'scifi' ? '#9ffcff' : '#fff6d8', e.type === 'snipe' ? 7 : 3, e.type === 'snipe' ? 170 : 110); if (e.type === 'snipe') fx.push({ t: 'r', x, y: y - 6, r: 13, col: '#fff6d8', life: .2, max: .2 }); } }
         else if (e.e === 'boom') { fx.push({ t: 'r', x, y, r: e.r * U, col: e.type === 'gift' ? '#a6e63c' : e.type === 'frost' ? (theme === 'medieval' ? '#17151a' : '#d5f1f5') : '#f1ddb0', life: .3, max: .3 }); if (e.type === 'stein') { stain(e.x, e.y, 15, 'crack'); cloud(x, y, SAND[theme], rich() ? 6 : 3, 9); drops(x, y, theme === 'scifi' ? ['#ff9a4a', '#ffd9a0'] : ['#8b979a', '#5d6d70', '#a87f4b'], 6, 60, 3, 120); snd('boom'); } else if (e.type === 'frost') { stain(e.x, e.y, 12, theme === 'medieval' ? 'tar' : 'frost'); drops(x, y, theme === 'medieval' ? ['#17151a', '#59555f'] : ['#dffaff', '#9fe6f7', '#fff'], 6, 50, 2.6, 80); } }
@@ -305,6 +306,7 @@
       const seenFoe = foeId && s.foes.find(f => f.id === foeId); if (seenFoe) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(seenFoe.x * U, seenFoe.y * U + 9, 18, 8, 0, 0, 6.29); ctx.stroke(); }
       const hero = s.hero && !s.hero.back && s.hero, most = game.heroHp(), rk = rankOf(s.build, s.cls);
       if (on) { if (hero) A.life(ctx, hero, most, hero.x * U, hero.y * U - 42); for (const u of s.units) A.life(ctx, u, u.max || game.menHp(), u.x * U, u.y * U - 28); }
+      if (!on) for (const q of s.fields) A.field(ctx, q, now);
       if (!on) for (const q of splats) A.splat(ctx, q, now - q.at);
       for (const q of s.traps) A.trap(ctx, q, now, theme);
       const list = on ? [] : s.towers.map(t => [t.y + .2, () => A.tower(ctx, t.type, t.x * U, t.y * U, { theme, lv: t.lv, spec: t.spec, aim: feel.get(t.id).aim, tip: feel.get(t.id).tip, pop: feel.get(t.id).pop, since: now - t.last, time: now + t.id })]);
@@ -379,7 +381,7 @@
     }
     // Setter tema og språk på alt rundt brettet
     function dress(th) {
-      theme = th; T = X.UI[store.lang]; R = X.ROLES[store.lang]; N = X.THEMES[th][store.lang];
+      theme = th; T = X.UI[store.lang]; R = { ...X.ROLES[store.lang], ...X.OWN[store.lang][th] }; N = X.THEMES[th][store.lang];
       box.dataset.look = th; box.lang = store.lang;
       cv.setAttribute('aria-label', T.board); $('[data-a=speed]').setAttribute('aria-label', T.speed); $('[data-a=pause]').setAttribute('aria-label', T.pause); box.querySelectorAll('[data-a=arm]').forEach(b => { b.hidden = !ON.powers; }); kitKey = '';
       $('[data-a=menu2]').textContent = T.more; $('[data-a=unhold]').textContent = T.resume; $('.tv-stop p').textContent = T.hold; $('.tv-fast p').textContent = T.fastTip; $('[data-a=nofast]').textContent = T.fastNo;

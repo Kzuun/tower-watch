@@ -470,7 +470,8 @@
         for (const q of s.guns || []) { m.push(q.x, (q.y + .06) / GL.SE, 0, 0, 0, 0, q.end - t < 1 ? Math.max(.2, q.end - t) : 1.1); gun(m, theme, { a: turn('g' + q.id, q.aim, dt, 14), k: ease.kick(t - q.last, .26) }); m.pop(); }
         for (const q of s.rolls) { m.push(q.x, (q.y + .06) / GL.SE, 0, q.aim || 0, 0, 0, 1); boulder(m, theme, { t }); m.pop(); }
         for (const p of s.shots) shot(p, theme, t);
-        for (const o of s.oil) oil(o, t);
+        for (const o of s.oil) o.k === 'fire' ? lump(o, t) : oil(o, t);
+        for (const q of s.fields) field(q, t);
         for (const q of splats || []) splat(q, t - q.at);
         g.frame(cam[0], cam[1], cam[2], t);
       },
@@ -482,6 +483,19 @@
       face(c, s, theme, kind, rank, t = 1, k = 0) { if (!g.ok) return false; m.reset(); m.push(0, 0, kind === 'ravn' ? .4 : 0, .6); const v = { ph: .6, amp: rank ? 0 : .4, t, k, f: { sh: 3 }, ...rank }; if (kind === 'hero') hero(m, theme, v); else FOE[theme][kind](m, v); m.pop(); const z = { konge: .56, berg: .6, dele: .66, unge: 1 }[kind] || .72; g.icon(c, 0, 0, s, s * z, s * .5, s * .84, LOOK[theme]); return true; },
       free: () => g.lose()
     };
+    // Ildklumpene fra bålet, og feltene som brenner der de lander
+    function lump(o, t) {
+      const h = A.EMBERS[o.hot ? 1 : 0]; o.pts.forEach((_, i) => {
+        const [x, y, z, k] = A.oilAt(o, i, t); if (!k) return;
+        for (let j = 1; j < 5; j++) { const [a, b, e, q] = A.oilAt(o, i, t, j * .06), w = .2 - j * .035; if (q) m.add('ball', a, b / GL.SE, e + .1 + j * .012, w, w, w, h[j > 2 ? 0 : 1], { e: .8 }); }
+        m.push(x, y / GL.SE, z + .1, t * 5); m.add('rock', 0, 0, 0, .23, .21, .2, '#5a2412', { e: .15 }).add('ball', 0, 0, .02, .2, .2, .19, h[1], { e: .85 }).add('ball', 0, 0, .07, .11, .11, .1, h[2], { e: 1 }); m.pop();
+      });
+    }
+    function field(q, t) {
+      const [g, out] = A.fieldAt(q, t), r = q.r * g, h = A.EMBERS[q.hot ? 1 : 0], e = Math.max(.02, r * (.35 + .65 * out)); if (r <= 0 || out <= 0) return; m.push(q.x, (q.y + .06) / GL.SE, 0);
+      m.add('tube', 0, 0, .006, r * 2 * Math.min(1, out * 3), r * 1.9 * Math.min(1, out * 3), .012, '#5a4028').add('tube', 0, 0, .01, e * 1.55, e * 1.45, .016, '#6e2c14', { e: .2 + .05 * sin(t * 2.6 + q.id) }).add('tube', 0, 0, .014, e * .8, e * .7, .02, h[0], { e: .35 });
+      A.TONGUES.forEach(([a, b, s], i) => { const n = s * (.25 + .75 * out) * r * 1.5, u = t * 3.4 + i * 2 + q.id, w = 1 + .16 * sin(u); m.push(a * r, -b * r, 0); m.add('cone', 0, 0, n * .5 * w, n * .42, n * .42, n * w, h[1], { e: .8, ry: sin(u * .7) * .1 }).add('cone', 0, -n * .1, n * .32 * w, n * .27, n * .27, n * .64 * w, h[2], { e: .95 }); m.pop(); }); m.pop();
+    }
     // Klumpene med varm olje i lufta, med dråper etter seg
     function oil(o, t) {
       o.pts.forEach((_, i) => {

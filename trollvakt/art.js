@@ -720,6 +720,7 @@
   // Livbar, gift og lammelse over en fiende. top: hvor høyt over bakken (3D-stilen gir sin egen høyde)
   function marks(c, f, time, held, theme, high) {
     const x = f.x * U, y = f.y * U, top = y - (high || (f.type === 'konge' ? 56 : f.type === 'berg' ? 36 : 29));
+    if (f.fireT > time && !f.under) { c.globalAlpha = Math.min(1, (f.fireT - time) * 5) * .9; for (const s of [-1, 1]) flame(c, x + s * 5, y + 7 - (s > 0 ? 4 : 0), .32, time * .6 + f.id + s); c.globalAlpha = 1; }
     if (f.psnT > time) for (let i = 0; i < 3; i++) { const q = (time * 1.3 + i * .33 + f.id * .1) % 1; ell(c, '#a6e63c', x - 7 + i * 7, y - 6 - q * 18, 2.6 * (1 - q) + .4, 2.6 * (1 - q) + .4); }
     if (f.stunT > time || held && theme !== 'troll') for (let i = 0; i < 3; i++) { const a = time * 5 + i * 2.1; ell(c, '#ffe58a', x + Math.cos(a) * 10, top + 2 + Math.sin(a) * 3, 2, 2); }
     if (f.plain) return; // bilde i menyene
@@ -743,7 +744,25 @@
   // Varm olje: klumpene i lufta. at gir plassen til klump nummer i, felles for begge tegnestilene: [x, y, høyde, andel]
   const OILS = ['#6e3206', '#e07c14', '#ffd58a'];
   const oilAt = (o, i, time, back = 0) => { const n = i * .07, k = Math.max(0, Math.min(1, ((time - o.t0) / (o.t - o.t0) - n) / (1 - n) - back)), [x, y] = o.pts[i]; return [o.x + (x - o.x) * k, o.y + (y - o.y) * k, .85 * (1 - k) + Math.sin(k * Math.PI) * .75, k]; };
+  // Bålet i trolltemaet kaster ild. Fargene er mørk, glød, lys og kjerne, og hot er hvitgløden, med blå flammer som på selve tårnet
+  const EMBERS = [['#c23a10', '#ff8a1f', '#ffe08a'], ['#e8641c', '#5fb0ff', '#ffffff']];
+  // Feltet på bakken: hvor stort og hvor sterkt det brenner nå, felles for begge tegnestilene
+  const fieldAt = (q, time) => { const out = Math.max(0, Math.min(1, (q.end - time) / .8)); return [ease.pop(Math.min(1, (time - q.t0) * 2.2)), out * Math.min(1, (time - q.t0) * 5)]; };
+  const TONGUES = [[-.5, .1, .5], [.46, .2, .46], [.02, -.34, .42], [-.08, .42, .6]];
+  function field(c, q, time) {
+    const x = q.x * U, y = q.y * U + 3, [g, out] = fieldAt(q, time), r = q.r * U * g, h = EMBERS[q.hot ? 1 : 0]; if (r <= 0 || out <= 0) return; c.save();
+    c.globalAlpha = Math.min(1, out * 2) * .5; ell(c, '#2c1710', x, y, r, r * .72); c.globalAlpha = out * (.42 + .08 * Math.sin(time * 2.6 + q.id)); ell(c, h[0], x, y, r * .84, r * .58); ell(c, h[1], x, y, r * .52, r * .34);
+    c.globalAlpha = Math.min(1, out * 1.5) * .92; for (const [a, b, s] of TONGUES) flame(c, x + a * r, y + b * r * .72 + 3, s * (.35 + .65 * out) * (r / 20) * (1 + .1 * Math.sin(time * 3 + a * 9 + q.id)), time * .5 + a * 5 + q.id, h); c.restore();
+  }
+  function lump(c, o, time) {
+    const h = EMBERS[o.hot ? 1 : 0]; o.pts.forEach((_, i) => {
+      const [x, y, z, k] = oilAt(o, i, time); if (!k) return; const X = x * U, Y = (y - z) * U; ell(c, 'rgba(30,14,4,.3)', X, y * U + 3, 6 - z * 2, 3 - z);
+      for (let j = 4; j > 0; j--) { const [a, b, e, q] = oilAt(o, i, time, j * .06); if (!q) continue; c.globalAlpha = .75 - j * .13; ell(c, h[j > 2 ? 0 : 1], a * U, (b - e) * U - j * .6, 6 - j, 6 - j); } c.globalAlpha = 1;
+      ell(c, '#4a1d10', X, Y, 6.4, 5.8); ell(c, h[0], X, Y - .4, 5.6, 5); ell(c, h[1], X - .6, Y - 1.2, 3.8, 3.2); ell(c, h[2], X - 1.2, Y - 1.8, 1.7, 1.4);
+    });
+  }
   function oil(c, o, time) {
+    if (o.k === 'fire') return lump(c, o, time);
     o.pts.forEach((_, i) => {
       const [x, y, z, k] = oilAt(o, i, time); if (!k) return; const X = x * U, Y = (y - z) * U, s = 1 - i * .08; ell(c, 'rgba(30,14,4,.3)', X, y * U + 3, 6 - z * 2, 3 - z);
       for (let j = 3; j > 0; j--) { const [a, b, h, q] = oilAt(o, i, time, j * .07); if (q) ell(c, j === 2 ? OILS[1] : OILS[0], a * U, (b - h) * U + j * .8, (4.6 - j) * s, (4.6 - j) * s); }
@@ -758,5 +777,5 @@
   }
   // Lerretene som er tegnet på forhånd, lages på nytt. Android kan tømme dem mens appen ligger i bakgrunnen
   const renew = () => { puffy = buf = null; };
-  root.TowerArt = { ease, oil, oilAt, OILS, splat, SPLAT, renew, SKY, LIT, torches, shade, weather, ripples, treesOf, sway, smoke, shadows, corpse, flame, FALL, colours, set juice(q) { JUICE = q; }, set grow(q) { GROW = q; }, get grow() { return GROW; }, U, LAND, land, tower, foe, marks, shot, life, hero, soldier, helper, gun, trap, wall, boulder, signs, PAL, falling, ell, line, poly };
+  root.TowerArt = { ease, EMBERS, TONGUES, fieldAt, field, oil, oilAt, OILS, splat, SPLAT, renew, SKY, LIT, torches, shade, weather, ripples, treesOf, sway, smoke, shadows, corpse, flame, FALL, colours, set juice(q) { JUICE = q; }, set grow(q) { GROW = q; }, get grow() { return GROW; }, U, LAND, land, tower, foe, marks, shot, life, hero, soldier, helper, gun, trap, wall, boulder, signs, PAL, falling, ell, line, poly };
 })(self);

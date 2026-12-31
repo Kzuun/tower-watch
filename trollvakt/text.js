@@ -205,5 +205,10 @@
         f: { smaa: ['fotsoldat', 'fotsoldater'], varg: ['rytter', 'ryttere'], ravn: ['krigsfalk', 'krigsfalker'], berg: ['ridder', 'riddere'], konge: ['Den svarte ridderen', 'svarte riddere'], lege: ['feltlege', 'feltleger'], dele: ['troppevogn', 'troppevogner'], unge: ['væpner', 'væpnere'], skjold: ['skjoldbærer', 'skjoldbærere'], skygge: ['snikmorder', 'snikmordere'], grave: ['tunnelgraver', 'tunnelgravere'] }, hero: 'Hvit ridder', heroes: {"skytter": "Mesterskytter", "magiker": "Hoffmagiker", "bygger": "Byggmester", "aander": "Nekromantiker"}, men: 'Vakter', hit: 'Steinblokk' }
     }
   };
-  root.TowerText = { UI, ROLES, THEMES, TECH, TREE };
+  // Tårn som virker annerledes i ett tema enn i de andre
+  const OWN = {
+    en: { troll: { ild: { d: 'Throws fire that keeps burning on the road.', a: ['Wide fire', 'Longer reach and bigger patches'], b: ['White heat', '+45% damage'] } } },
+    no: { troll: { ild: { d: 'Kaster ild som brenner videre på veien.', a: ['Bred ild', 'Lengre rekkevidde og større felter'], b: ['Hvitglød', '+45 % skade'] } } }
+  };
+  root.TowerText = { OWN, UI, ROLES, THEMES, TECH, TREE };
 })(self);

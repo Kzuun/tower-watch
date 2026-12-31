@@ -624,6 +624,8 @@
 
   // tech: { id: trinn } fra oppgraderingstreet. Uten tech er alt åpent (og spill lagret før treet fantes virker som før).
   // opts: { ch: [utfordringer], seed: tall for kortene }
+  // Bålet kaster klumper med ild som lager brennende felter på veien. wait: tid mellom kastene (i vanlige slag), r: feltets størrelse mot rekkevidden, dmg: skaden mot et vanlig slag
+  const EMBER = { fly: 0.6, wait: 2.4, time: 3.4, r: 0.36, dmg: 1.1 };
   const OIL = { fly: 0.6, most: 2 }; // hvor lenge en klump er i lufta, og hvor mange det er i hvert kast
   function create(mapId, saved, theme, tech, opts = {}) {
     const map = MAPS.find(m => m.id === (saved ? saved.map : mapId)) || MAPS[0];
@@ -641,7 +643,7 @@
     s.ch = s.ch || []; const has = c => s.ch.includes(c); if (!saved && has('life')) s.lives = 1;
     if (!s.tough) s.tough = s.round !== 2 ? map.hp : saved ? OLD2[MAPS.indexOf(map)] || map.hp2 : map.hp2; // et påbegynt spill beholder styrken det startet med
     if (!s.life0) s.life0 = saved ? 20 + 3 * rank('lives') : s.lives;
-    s.seed = s.seed || 1; s.cards = s.cards || []; s.units = s.units || []; s.bombs = s.bombs || []; s.oil = s.oil || []; s.by = s.by || {}; s.leaks = s.leaks || {}; s.gone = s.gone || []; s.work = s.work || {}; s.cd = s.cd || { men: 12, hit: 18 }; if (s.cd.ult === undefined) s.cd.ult = 15; s.guns = s.guns || []; s.traps = s.traps || []; s.rolls = s.rolls || []; const kit = ON.kits && ON.hero ? KITS[cls] : OLDKIT, SUN = SUNS[kit.sun], sunny = k => s.sunT > 0 && kit.sun === k;
+    s.seed = s.seed || 1; s.cards = s.cards || []; s.units = s.units || []; s.bombs = s.bombs || []; s.oil = s.oil || []; s.fields = s.fields || []; s.by = s.by || {}; s.leaks = s.leaks || {}; s.gone = s.gone || []; s.work = s.work || {}; s.cd = s.cd || { men: 12, hit: 18 }; if (s.cd.ult === undefined) s.cd.ult = 15; s.guns = s.guns || []; s.traps = s.traps || []; s.rolls = s.rolls || []; const kit = ON.kits && ON.hero ? KITS[cls] : OLDKIT, SUN = SUNS[kit.sun], sunny = k => s.sunT > 0 && kit.sun === k;
     const card = id => s.cards.reduce((a, c) => a + (c === id ? 1 : 0), 0);
     if (ON.hero && !s.hero) { const p = at(ground[0], ground[0].len * 0.55); s.hero = { x: p.x, y: p.y, tx: p.x, ty: p.y, lv: 1, xp: 0, hp: C.hp, cool: 0, back: 0, last: -9, aim: 0, busy: -9 }; }
     if (!ON.hero) s.hero = null;
@@ -1010,8 +1012,33 @@
       }
       return best;
     }
-    function fire(t, st, f, up) {
+    // Klumpene sikter dit fiendene kommer til å være, og sprer seg langs veien så feltene ikke havner oppå hverandre
+    function embers(t, st, f, haste) {
+      const go = EMBER.fly, r = st.range * EMBER.r, on = (o, more) => at((FOES[o.type].air ? sky : ground)[o.r], Math.max(0, o.d + Math.max(0, o.v) * go + more)), spots = [];
+      const near = s.foes.filter(o => o !== f && o.hp > 0 && !o.under && o.y > -0.6 && (FOES[o.type].air ? st.air : st.ground) && Math.hypot(o.x - t.x, o.y - t.y) <= st.range).sort((a, b) => a.left - b.left);
+      for (const o of [f, ...near]) spots.push(on(o, 0.1)); for (const k of [1.4, -1.4, 2.8, -2.8]) spots.push(on(f, k * r));
+      const busy = [...s.fields.filter(q => q.by === t.id && q.end > s.time + go + 0.8), ...s.oil.filter(o => o.k === 'fire' && o.by === t.id).flatMap(o => o.pts.map(p => ({ x: p[0], y: p[1] })))], pts = [];
+      for (const p of spots) if (pts.length < 2 && p.y > -0.4 && Math.hypot(p.x - t.x, p.y - t.y) <= st.range + 0.15 && !busy.some(q => Math.hypot(q.x - p.x, q.y - p.y) < r * 1.2) && !pts.some(q => Math.hypot(q[0] - p.x, q[1] - p.y) < r * 1.2)) pts.push([p.x, p.y]);
+      if (!pts.length) pts.push([spots[0].x, spots[0].y]);
+      s.oil.push({ id: s.id++, k: 'fire', by: t.id, x: t.x, y: t.y, t0: s.time, t: s.time + go, pts, r, hot: t.spec === 'b' ? 1 : 0, every: 1 / st.rate / haste, st: { ...st, dmg: st.dmg * EMBER.dmg } });
+    }
+    function ignite(o) {
+      for (const [x, y] of o.pts) {
+        s.fields = s.fields.filter(q => q.by !== o.by || Math.hypot(q.x - x, q.y - y) >= o.r * 0.7); // et nytt felt på samme sted tar over for det gamle
+        s.fields.push({ id: s.id++, by: o.by, x, y, r: o.r, hot: o.hot, every: o.every, t0: s.time, end: s.time + EMBER.time, st: o.st });
+      }
+    }
+    // Felter fra samme bål legges ikke sammen: hver fiende brennes i takten til bålet, uansett hvor mange felter den står i
+    function burnTurn() {
+      for (const q of s.fields) for (const f of s.foes) {
+        if (f.hp <= 0 || f.under || f.y < -0.6 || (FOES[f.type].air ? !q.st.air : !q.st.ground) || Math.hypot(f.x - q.x, f.y - q.y) > q.r + FOES[f.type].size * 0.5) continue;
+        f.fireT = s.time + 0.3; const was = f.sear || (f.sear = {}); if (was[q.by] > s.time) continue; was[q.by] = s.time + q.every; strike(f, q.st);
+      }
+      s.fields = s.fields.filter(q => q.end > s.time);
+    }
+    function fire(t, st, f, up, haste) {
       t.aim = Math.atan2(f.y - t.y, f.x - t.x); t.last = s.time; emit('shot', { type: t.type });
+      if (st.pulse && s.theme === 'troll') { embers(t, st, f, haste); return; }
       if (st.pulse && s.theme === 'medieval') { // varm olje: klumpene er i lufta en stund, og skaden kommer når de lander
         const go = OIL.fly, near = s.foes.filter(o => o.hp > 0 && !o.under && o.y > -0.6 && Math.hypot(o.x - t.x, o.y - t.y) <= st.range).sort((a, b) => a.left - b.left).slice(0, OIL.most), n = t.n || 0;
         const pts = near.map(o => { const q = [o.x + o.dx * Math.max(0, o.v) * go, o.y + o.dy * Math.max(0, o.v) * go], l = Math.hypot(q[0] - t.x, q[1] - t.y), k = Math.min(1, st.range / (l || 1)); return [t.x + (q[0] - t.x) * k, t.y + (q[1] - t.y) * k]; });
@@ -1080,10 +1107,11 @@
         if (!f) { t.cool = 0; continue; }
         const up = boostFor(t), hit = [f]; up.dmg *= might(t); t.n = (t.n || 0) + 1; if (rank('crit') && t.n % (11 - 2 * rank('crit')) === 0) up.dmg *= 2; st.dmg *= up.dmg;
         for (let i = 1; i < (st.multi || 1); i++) { const o = pick(t, st, hit); if (o) hit.push(o); }
-        hit.forEach(o => fire(t, st, o, up.dmg)); t.cool = 1 / st.rate / up.haste;
+        hit.forEach(o => fire(t, st, o, up.dmg, up.haste)); t.cool = (st.pulse && s.theme === 'troll' ? EMBER.wait : 1) / st.rate / up.haste;
       }
-      for (const o of s.oil) if (o.t <= s.time) { o.done = 1; blast(o.x, o.y, o.st); emit('oil', { x: o.x, y: o.y, pts: o.pts }); }
+      for (const o of s.oil) if (o.t <= s.time) { o.done = 1; if (o.k === 'fire') ignite(o); else blast(o.x, o.y, o.st); emit(o.k === 'fire' ? 'ember' : 'oil', { x: o.x, y: o.y, pts: o.pts, hot: o.hot }); }
       if (s.oil.length) s.oil = s.oil.filter(o => !o.done);
+      if (s.fields.length) burnTurn();
       for (const p of s.shots) {
         const st = stats(p); st.dmg *= p.up || 1; const f = p.target && s.foes.find(f => f.id === p.target);
         if (f && f.hp > 0) { p.tx = f.x; p.ty = f.y; }
@@ -1117,5 +1145,5 @@
       save: () => JSON.parse(JSON.stringify(s))
     };
   }
-  return { ON, OIL, HEROES, heroOpen, heroXp, GOOD, matchOf, goodFor, CROWD, MOOD, HERO, DIGS, POWERS, KITS, OLDKIT, SUNS, CHALLENGES, CARDS, RISKS, RISK_XP, HEAL_R, SEE_R, PATH, heroPts, heroLevel, heroWay, heroCost, heroSpent, talentsOpen, starXp, challengeXp, create, MAPS, TOWERS, FOES, LEVELS, SPECS, SPEC_LV, COLS, ROWS, TECH, needOf, techCost, techMet, techOpen, techSpent, upgradeProgress, moreMaps, mergeProgress, openTo, gemsFor, firstWin, keyOf, roundOpen, openTo2, STEP };
+  return { ON, OIL, EMBER, HEROES, heroOpen, heroXp, GOOD, matchOf, goodFor, CROWD, MOOD, HERO, DIGS, POWERS, KITS, OLDKIT, SUNS, CHALLENGES, CARDS, RISKS, RISK_XP, HEAL_R, SEE_R, PATH, heroPts, heroLevel, heroWay, heroCost, heroSpent, talentsOpen, starXp, challengeXp, create, MAPS, TOWERS, FOES, LEVELS, SPECS, SPEC_LV, COLS, ROWS, TECH, needOf, techCost, techMet, techOpen, techSpent, upgradeProgress, moreMaps, mergeProgress, openTo, gemsFor, firstWin, keyOf, roundOpen, openTo2, STEP };
 });
