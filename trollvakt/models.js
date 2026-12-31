@@ -492,9 +492,15 @@
       });
     }
     function field(q, t) {
-      const [g, out] = A.fieldAt(q, t), r = q.r * g, h = A.EMBERS[q.hot ? 1 : 0], e = Math.max(.02, r * (.35 + .65 * out)); if (r <= 0 || out <= 0) return; m.push(q.x, (q.y + .06) / GL.SE, 0);
-      m.add('tube', 0, 0, .006, r * 2 * Math.min(1, out * 3), r * 1.9 * Math.min(1, out * 3), .012, '#5a4028').add('tube', 0, 0, .01, e * 1.55, e * 1.45, .016, '#6e2c14', { e: .2 + .05 * sin(t * 2.6 + q.id) }).add('tube', 0, 0, .014, e * .8, e * .7, .02, h[0], { e: .35 });
-      A.TONGUES.forEach(([a, b, s], i) => { const n = s * (.25 + .75 * out) * r * 1.5, u = t * 3.4 + i * 2 + q.id, w = 1 + .16 * sin(u); m.push(a * r, -b * r, 0); m.add('cone', 0, 0, n * .5 * w, n * .42, n * .42, n * w, h[1], { e: .8, ry: sin(u * .7) * .1 }).add('cone', 0, -n * .1, n * .32 * w, n * .27, n * .27, n * .64 * w, h[2], { e: .95 }); m.pop(); }); m.pop();
+      const v = A.fieldAt(q, t), r = q.r, h = A.EMBERS[q.hot ? 1 : 0], lava = A.LAVA[q.hot ? 1 : 0], g = (.35 + .65 * v.reach) * Math.min(1, v.base * 1.5); if (v.age < 0 || v.base <= 0) return; m.push(q.x, (q.y + .06) / GL.SE, 0);
+      for (let i = 0; i < 4; i++) { const a = i * 1.571 + q.id, d = i ? .2 * r * g : 0; m.add('tube', cos(a) * d, sin(a) * d, .006 + i * .0006, r * g * (1.7 + hash(q.id % 97 + i) * .2), r * g * (1.6 + hash(q.id % 97 + i + 9) * .2), .01, i % 2 ? '#2b1f1b' : '#33251e', { rz: a }); }
+      m.add('tube', 0, 0, .009, r * 1.45 * g * v.glow, r * 1.35 * g * v.glow, .012, '#54200f', { e: .2 });
+      const W = r * .4 * v.wide * (.25 + .75 * v.glow) * Math.min(1, v.base * 1.5), hot = v.glow, vein = (z, c, e, k, X, Y, L, o, w, n) => m.add(n ? 'taper' : 'cone', X, Y, z, .014, k * w, L + (n ? k * n * .5 : 0), c, { rz: o, ry: PI / 2, e }); // hver sprekk er en flat kile som smalner utover
+      for (const [a, b, x, y, w, n] of A.opened(q, v.reach)) { const dx = (x - a) * r, dy = (y - b) * r, L = Math.hypot(dx, dy); if (L < .01) continue; const at = [(a + x) / 2 * r, (b + y) / 2 * r, L, Math.atan2(dy, dx), w, n]; vein(.014, lava[0], .3 + .3 * hot, W, ...at); if (hot > .1) vein(.02, lava[1], .9, W * .52 * hot, ...at); if (w > .7 && hot > .3) vein(.026, lava[2], 1, W * .26 * hot, ...at); }
+      m.add('tube', 0, 0, .016, W * 1.7, W * 1.7, .014, lava[0], { e: .5 }).add('tube', 0, 0, .022, W * 1.2 * hot, W * 1.2 * hot, .014, lava[1], { e: .9 });
+      for (let i = 0; i < 7; i++) { const a = i * 2.4 + q.id, d = r * (.3 + .6 * hash(q.id % 97 + i)) * v.reach, k = .05 * v.glow; if (k > .01) m.add('dot', cos(a) * d, sin(a) * d, .02, k, k, .02, lava[1 + i % 2], { e: 1 }); }
+      A.FLAMES.forEach(([a, b, s], i) => { if (i > 4) return; const n = s * v.fire(i) * r * 1.5; if (n < .03) return; const u = t * 5 + i * 2 + q.id, w = 1 + .12 * sin(u), T = sin(u * .8) * .2; m.push(a * r, b * r, .02, 0, T);
+        m.add('cone', -n * .1, -n * .06, n * .42 * w, n * .36, n * .32, n * .84 * w, h[0], { e: .85, ry: -T }).add('cone', n * .07, 0, n * .5, n * .4, n * .34, n * (2 - w), h[1], { e: .9, ry: T }); if (!i) m.add('cone', 0, n * .14, n * .27, n * .26, n * .22, n * .54 * w, h[2], { e: 1 }); m.pop(); }); m.pop();
     }
     // Klumpene med varm olje i lufta, med dråper etter seg
     function oil(o, t) {

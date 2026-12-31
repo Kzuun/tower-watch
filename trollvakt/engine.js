@@ -1024,7 +1024,8 @@
     }
     function ignite(o) {
       for (const [x, y] of o.pts) {
-        s.fields = s.fields.filter(q => q.by !== o.by || Math.hypot(q.x - x, q.y - y) >= o.r * 0.7); // et nytt felt på samme sted tar over for det gamle
+        const old = s.fields.find(q => q.by === o.by && Math.hypot(q.x - x, q.y - y) < o.r * 0.7); // en ny klump på samme sted holder liv i feltet som alt brenner
+        if (old) { Object.assign(old, { end: s.time + EMBER.time, st: o.st, every: o.every, r: o.r, hot: o.hot }); continue; }
         s.fields.push({ id: s.id++, by: o.by, x, y, r: o.r, hot: o.hot, every: o.every, t0: s.time, end: s.time + EMBER.time, st: o.st });
       }
     }
