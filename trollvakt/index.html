@@ -29,7 +29,7 @@
     const link = document.createElement('link'); link.rel = 'manifest'; link.href = 'manifest.webmanifest'; document.head.append(link);
     navigator.serviceWorker?.register('sw.js').catch(() => {});
   }
-  const start = d => { spill = TowerWatch.mount(document.getElementById('spill'), { resume: d && d.game, sync: web ? null : sync, account, install }); };
+  const start = d => { spill = TowerWatch.mount(document.getElementById('spill'), { resume: d && d.game, sync: web ? null : sync, account, install, guide: 'https://gamemfd.app/guides/tower-watch/' }); };
   const hot = window.claude?.hot;
   hot?.snapshot(() => ({ game: spill?.save() || null }));
   if (hot?.ready) hot.ready(start); else start(hot?.data);

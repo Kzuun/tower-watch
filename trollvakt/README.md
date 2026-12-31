@@ -29,7 +29,7 @@ Når brett 50 er klart, åpnes runde to: de samme brettene med seigere fiender (
 
 ### Lagring
 
-Når to enheter har hver sin framgang, slår `mergeProgress` dem sammen uten at XP eller brett går tapt. Mount-valget `account` viser innlogging, gjestekode og kontosiden, og `install` viser knappen for installering. Uten dem er spillet som før.
+Når to enheter har hver sin framgang, slår `mergeProgress` dem sammen uten at XP eller brett går tapt. Mount-valget `account` viser innlogging, gjestekode og kontosiden, og `install` viser knappen for installering. `guide` er adressen til guiden og viser et spørsmålstegn på startskjermen som åpner den i en ny fane; uten nett får spilleren beskjed i stedet. Uten dem er spillet som før.
 
 Framgangen lagres på enheten. En app kan i tillegg lagre den et eget sted med valget `sync`, slik `index.html` gjør.
 
