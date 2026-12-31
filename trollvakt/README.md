@@ -6,7 +6,7 @@ Lett tower defence uten avhengigheter og uten bildefiler. Åpne `index.html` i e
 - `text.js`: all tekst på engelsk og norsk, og navnene i hvert tema.
 - `art.js`: alle tegninger for de fire temaene, laget med kode.
 - `view.js` og `style.css`: skjerm, trykk, menyer, lyd og lagring.
-- `pics.js`: bildene til talentene og egenskapene på heltesiden, satt sammen av små SVG-deler. Nytt talent: legg bildet i `PICS`
+- `pics.js`: bildene til talentene, egenskapene og kreftene til heltene, satt sammen av små SVG-deler. Nytt talent: legg bildet i `PICS`
 - `account.js`: innlogging og lagring på nett, brukt av `index.html` når serveren i `publisering/lagring-api.md` finnes.
 - `manifest.webmanifest`, `sw.js` og ikonene: installering på telefonen og spilling uten nett. `sw.js` skal aldri røre `api/`.
 - `sim.js`: `node sim.js` sjekker balansen, se under.
@@ -49,7 +49,7 @@ Framgangen lagres på enheten. En app kan i tillegg lagre den et eget sted med v
 - `path`: varige oppgraderinger av helten (`PATH`, `heroCost`, talentene brukes med `tal(nummer, vei)` i `engine.js`, tekstene er `stats`, `ways` og `talents`). 50 oppgraderinger, et heltenivå for hver 5. og et talent for hver 10. Utseendet følger heltenivået (`heroBack`, `heroFront` i `art.js` og `hero` i `models.js`). Valget lagres i `prog.hero` og kopieres til `s.build` når et forsøk starter
 - `dig`: helten rydder trær og steiner når spilleren trykker på dem, og får gull. Arbeidet går bare framover mens en bølge er i gang, så prisen er at helten er borte fra kampen (`DIGS`). Vi prøvde også å la spilleren betale gull, men et nytt felt var nesten aldri verdt det
 - `powers`: soldater og nedslag, gratis og lades i kamp (`POWERS`)
-- `kits`: hver helt har sine egne krefter (`KITS`). `sun` lades av falne fiender og bruker gruppen `power` i oppgraderingstreet (`SUNS`), `men` og `hit` er de to neste knappene, og `ult` er den fjerde. Tallene ligger i `POWERS`. Feller og brann er `s.traps`, veisperringen er `s.units` med `wall`, rullesteinen er `s.rolls`. Tekster: `kits` i språkdelen av `text.js`. Ikoner: `KIT` i `view.js`. Av: soldater, nedslag og stans for alle helter
+- `kits`: hver helt har sine egne krefter (`KITS`). `sun` lades av falne fiender og bruker gruppen `power` i oppgraderingstreet (`SUNS`), `men` og `hit` er de to neste knappene, og `ult` er den fjerde. Tallene ligger i `POWERS`. Feller og brann er `s.traps`, veisperringen er `s.units` med `wall`, rullesteinen er `s.rolls`. Tekster: `kits` i språkdelen av `text.js`. Bilder: `POWERS` og `FREEZE` i `pics.js`. Av: soldater, nedslag og stans for alle helter
 - `plan`: pauseknappen stanser tiden, men man kan bygge
 - `stars`: 1 til 3 stjerner etter hvor mange liv som er igjen, med litt XP
 - `challenges`: frivillige utfordringer på fullførte brett (`CHALLENGES` er andelen ekstra XP, og de kan kombineres)

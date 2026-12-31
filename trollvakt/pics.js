@@ -1,5 +1,5 @@
-// Bildene til egenskapene og talentene på heltesiden. SVG-tekst satt sammen av små deler, så de er skarpe i alle størrelser og ikke kan tømmes av nettleseren slik lerreter kan.
-// Flaten er 48 x 48, og delene er tegnet rundt (0, 0). TowerPics.talent(helt, vei, nummer) og TowerPics.stat(helt, egenskap) gir ferdig <svg>.
+// Bildene til egenskapene, talentene og kreftene til heltene. SVG-tekst satt sammen av små deler, så de er skarpe i alle størrelser og ikke kan tømmes av nettleseren slik lerreter kan.
+// Flaten er 48 x 48, og delene er tegnet rundt (0, 0). TowerPics.talent(helt, vei, nummer) og TowerPics.stat(helt, egenskap) og TowerPics.power(kraft, tema) gir ferdig <svg>.
 (function (root) {
   'use strict';
   const INK = '#10211d', p = (d, f, o = '') => `<path d="${d}" fill="${f}" ${o}/>`, c = (x, y, r, f, o = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${o}/>`, e = (x, y, a, b, f, o = '') => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${o}/>`;
@@ -154,6 +154,41 @@
     rate: me => at(speed(), 23, 24, .92) + at(ARM[me], 30, 23, .98, me === 'skytter' ? -20 : 24) + at(bolt(), 14, 32, .78, 8),
     move: () => at(wing, 15, 18, .95, -8) + at(boot, 28, 26, 1.080) + s('M3 34h9M2 40h12', '#fff', 2.400, .85)
   };
+  // ---------- kreftene: tre fra KITS i engine.js og ult_ for den fjerde. freeze heter og ser forskjellig ut i hvert tema ----------
+  const sun = (a, b, face = '') => Array.from({ length: 10 }, (_, i) => `<path d="M-3.600-12L0-21 3.600-12z" transform="rotate(${i * 36})" fill="${b}"/>`).join('') + c(0, 0, 11, a) + c(-3, -3.500, 3.200, '#fff8d8', NO + ' opacity=".8"') + face;
+  const bell = p('M-13 10C-9 6-10-14 0-14S9 6 13 10z', GO) + p('M3-13.500C9-11 9 6 13 10H4C8 2 7-9 3-13.500z', GD, NO) + c(0, 13, 3.600, GD) + p('M-14 8h28v4h-28z', GD) + c(0, -16, 2.800, GO);
+  const boulder = c(0, 0, 15, '#a3afb6') + p('M4-14.500A15 15 0 1 1-10 11C2 12 11 0 4-14.500z', '#74828b', NO) + s('M-9-5l5 3-1 5M3-9l3 4M2 6l5-2', '#4d5a62', 2);
+  const man = p('M-10 18C-10 6 10 6 10 18z', '#c4502e') + c(0, 0, 7, '#f0c39a') + p('M-8.500 0C-9-12 9-12 8.500 0z', ST) + p('M2-9C8-8 8.500-4 8.500 0H4C5-3 4-7 2-9z', SD, NO), spear = l('M0 20V-12', WO, 2.200) + p('M-4-11L0-20 4-11z', ST);
+  const swirl = c(0, 0, 17, '#3b2470') + c(0, 0, 13, '#6a45b8', NO) + s('M0 0C3-4 8-1 6 4 3 10-7 9-9 1-10-8 1-14 9-9', '#e3d2ff', 3) + s('M0 0C-3 3-6 1-5-2', '#e3d2ff', 2.400) + c(0, 0, 2.400, '#fff', NO);
+  const waves = col => s('M-15-9A18 18 0 0 0-15 9M-20-13A25 25 0 0 0-20 13M15-9A18 18 0 0 1 15 9M20-13A25 25 0 0 1 20 13', col, 2.800, .95);
+  const FREEZE = {
+    troll: at(sun(GO, '#ff9d24', s('M-4 3c3 3 5 3 8 0', '#a8560c', 1.800) + dots('#a8560c', [[-4, -1, 1.500], [4, -1, 1.500]])), 24, 24, 1.060),
+    orc: at(rays('#fff8d8', 12), 24, 24, 1.150) + at(sun('#fffbe6', GO), 24, 24, .8) + p('M21.500 14h5v7h7v5h-7v11h-5V26h-7v-5h7z', GO),
+    scifi: at(rings('#5af4ff'), 24, 24, 1.020) + at(ball('#dffcff', '#7fe9f7', '#fff'), 24, 24, 1.150) + at(bolt('#2b62d8'), 24, 24, .62),
+    medieval: at(waves('#ff8a2b'), 24, 24, .9) + at(bell, 24, 24, 1.020)
+  };
+  const POWERS = {
+    eye: at(rays(GO, 10), 24, 24, 1.100) + p('M3 17C12 4 36 4 45 17L36 15 24 19 12 15z', '#8a5a2c') + at(eye, 24, 26, 1.080) + c(24, 26, 5.200, GO) + e(24, 26, 1.800, 4.600, INK, NO),
+    storm: at(bolt(), 14, 33, .74, 8) + at(bolt('#fff6a8'), 34, 33, .74, -4) + at(cloud, 24, 14, 1.150) + at(bolt(), 24, 32, .84),
+    roll: at(speed(), 22, 22, .95) + at(boulder, 29, 23, 1.050) + s('M5 43h38', '#fff', 2.200, .6) + dots('#c9b08a', [[9, 38, 2.400], [15, 40, 1.800], [5, 34, 1.500]]),
+    fear: at(rays(VI, 10), 24, 24, 1.150) + at(ghost('#d9c2ff', '#8f68d0', 1), 24, 25, 1.200) + dots('#ff5a7a', [[19.200, 20.500, 1.900], [28.800, 20.500, 1.900]]),
+    men: at(spear, 7, 24, .95, -6) + at(spear, 41, 24, .95, 6) + at(man, 15, 23, .86) + at(man, 33, 23, .86) + at(shield(), 24, 33, .72),
+    net: at(goblin(), 24, 24, .8) + s('M5 5C17 10 31 10 43 5M5 5C10 17 10 31 5 43M43 5C38 17 38 31 43 43M5 43C17 38 31 38 43 43M24 9v30M9 24h30M12 12L36 36M36 12L12 36', INK, 4) + s('M5 5C17 10 31 10 43 5M5 5C10 17 10 31 5 43M43 5C38 17 38 31 43 43M5 43C17 38 31 38 43 43M24 9v30M9 24h30M12 12L36 36M36 12L12 36', '#f3e2b8', 1.900) + [[5, 5], [43, 5], [5, 43], [43, 43]].map(([x, y]) => c(x, y, 3, '#a9b6c0')).join(''),
+    leap: at(burst('#d9b48a', '#f6e3bf'), 32, 38, .62) + l('M6 38C6 12 22 5 32 20', GO, 3.200) + at(boot, 31, 25, .88, 12) + s('M12 41h8M14 45h6', '#fff', 2, .7),
+    mark: at(ogre, 24, 24, .92) + c(24, 24, 17, 'none', 'stroke-width="6"') + c(24, 24, 17, 'none', `stroke="${RE}" stroke-width="3.200"`) + l('M24 2v10M24 36v10M2 24h10M36 24h10', RE, 3),
+    fire: [[12, 14, .56], [36, 11, .52], [24, 22, .74]].map(([x, y, k]) => at(flame(), x, y, k, 200)).join('') + [[12, 26], [36, 22], [24, 36]].map(([x, y]) => at(ball('#5a2a1c', '#3a1a12', '#ff9d24'), x, y - 3, .5)).join('') + s('M6 44h36', '#ff9d24', 3.400) + dots('#ffe58a', [[10, 40, 1.800], [38, 38, 1.800], [31, 41, 1.400]]),
+    portal: at(rays(VI, 10), 24, 24, 1.100) + at(swirl, 24, 24, 1.180) + dots('#fff', [[7, 12, 1.500], [42, 35, 1.800], [40, 8, 1.200]]),
+    wall: [10, 24, 38].map(x => at(p('M-5 20V-12L0-20 5-12V20z', WO) + p('M0-20L5-12V20H1z', WD, NO), x, 24, 1)).join('') + l('M4 38L44 18M4 18L44 38', '#c9975c', 4) + dots(ST, [[24, 28, 2]]),
+    over: at(speed('#ffe34d'), 19, 24, .95) + at(cannon, 25, 28, 1.100, -10) + at(bolt(), 38, 13, .62) + at(up('#ffe34d'), 11, 11, .6),
+    curse: at(grave, 24, 27, 1.050) + at(skull('#d9c2ff', '#9a74d6', '#3a1f5c'), 24, 25, .6) + s('M7 14c-3-4 2-6 0-10M41 14c3-4-2-6 0-10', VI, 2.600),
+    soul: at(burst('#8f68d0', '#e3d2ff'), 24, 24, 1.150) + at(ghost('#fff', '#d9c2ff', 1), 24, 24, .84),
+    hit: at(s('M-13-20L-5-8M-4-22L0-11M-20-11L-9-3', '#ffe58a', 3), 24, 22, .95) + at(boulder, 27, 25, .9) + at(burst(), 27, 42, .36),
+    ult_kriger: at(waves('#ff6a3c'), 24, 23, .92) + at(helmet, 24, 23, 1.100) + e(24, 30, 3.400, 4.600, '#a8301f'),
+    ult_skytter: [[10, 14], [38, 14], [17, 28], [31, 28]].map(([x, y]) => at(arrow(), x, y, .66, 188)).join('') + at(arrow(ST, GO), 24, 19, .95, 180) + s('M8 44h32', '#fff', 2.400, .7),
+    ult_magiker: at(burst(IB, '#dff6ff'), 24, 24, 1.180) + at(snow(), 24, 24, .92),
+    ult_bygger: p('M11 44L17 29H31L37 44z', '#8a979f') + p('M26 29H31L37 44H29z', '#5f6d76', NO) + at(cannon, 23, 21, .98, -12) + dots(GO, [[17, 41, 1.500], [31, 41, 1.500]]),
+    ult_aander: at(ghost('#7fd0ac', '#3f8f72'), 9, 31, .74) + at(ghost('#7fd0ac', '#3f8f72'), 39, 31, .74) + at(ghost(), 24, 29, .95) + at(up('#e2fff0'), 9, 9, .55) + at(up('#e2fff0'), 39, 9, .55) + p('M16 14L15 5 20 9 24 3 28 9 33 5 32 14z', GO)
+  };
   const svg = q => `<svg class="tv-pic" viewBox="0 0 48 48" aria-hidden="true"><g stroke="${INK}" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke">${q}</g></svg>`;
-  root.TowerPics = { talent: (me, way, i) => svg(PICS[me][way][i]), stat: (me, k) => svg(STATS[k](me)), PICS };
+  root.TowerPics = { talent: (me, way, i) => svg(PICS[me][way][i]), stat: (me, k) => svg(STATS[k](me)), power: (id, theme) => svg(id === 'freeze' ? FREEZE[theme] || FREEZE.troll : POWERS[id]), PICS, POWERS };
 })(self);

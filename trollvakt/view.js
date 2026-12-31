@@ -69,30 +69,12 @@
     blast: '<path d="M12 2l2.500 6L20 5l-2 6 5 2-6 2 2 6-6-3-3 5-1-6-6 1 4-5-4-4 6 0z"/>',
     chain: '<circle cx="5" cy="18" r="3"/><circle cx="12" cy="7" r="3"/><circle cx="19" cy="17" r="3"/><path d="M6.600 15.500l3.800-6M13.700 9.500l3.700 5"/>'
   });
-  // Ikonene for kreftene til heltene
-  Object.assign(GLYPH, {
-    leap: '<path d="M3 17C5 6 14 4 18 13M18 13l-5-1M18 13l2-5"/><path d="M12 21l2-3 2 2 2-3 2 2 2-2"/>',
-    net: '<path d="M4 4c5 3 11 3 16 0M4 4c3 5 3 11 0 16M20 4c-3 5-3 11 0 16M4 20c5-3 11-3 16 0M12 6v12M6 12h12M7 7l10 10M17 7L7 17"/>',
-    mark: '<circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/><circle cx="12" cy="12" r=".8"/>',
-    eye: '<path d="M2 12c5-8 15-8 20 0-5 8-15 8-20 0z"/><circle cx="12" cy="12" r="3.500"/><path d="M5 5L3 2M12 3V0M19 5l2-3"/>',
-    fire: '<path d="M7 2c1 3 3 4 3 7a3 3 0 0 1-6 0c0-2 2-4 3-7zM17 5c1 3 3 4 3 7a3 3 0 0 1-6 0c0-2 2-4 3-7zM3 17c2-2 3 2 5 0s3 2 5 0 3 2 5 0 2 1 3 0M3 21h18"/>',
-    portal: '<path d="M12 12c1-2 4-1 4 1.500S13.500 18 11 17.500 6 14 7 10.500 11.500 5 15 6s6 4.500 5.500 8.500"/><path d="M11 21C6 21 2.500 17 3 11.500M20.500 14.500l2-3M20.500 14.500l-3-1.500"/>',
-    bolts: '<path d="M7 1L3 9h4l-2 7 6-9H7l3-6zM17 6l-4 8h4l-2 8 6-10h-4l3-6z"/>',
-    roll: '<circle cx="14" cy="13" r="7.500"/><path d="M11 9l3 2-1 4 4 2M2 8h4M1 13h3M2 18h4"/>',
-    wall: '<path d="M2 7h20v5H2zM2 14h20v5H2zM8 7v5M15 7v5M5 14v5M12 14v5M19 14v5M5 7l2-4 2 4M15 7l2-4 2 4"/>',
-    over: '<path d="M4 19a10 10 0 1 1 16 0"/><path d="M12 14l5-6M12 14v.01M6 14h1M8 8l1 1"/><path d="M9 21h6"/>',
-    fear: '<path d="M4 21V11a8 8 0 0 1 16 0v10l-2.700-2-2.600 2-2.700-2-2.700 2-2.600-2z"/><circle cx="9" cy="10" r="1.200"/><circle cx="15" cy="10" r="1.200"/><ellipse cx="12" cy="14.500" rx="1.500" ry="2"/>',
-    curse: '<path d="M7 21V9a5 5 0 0 1 10 0v12M3 21h18M12 8v7M9.500 10.500h5"/>',
-    soul: '<circle cx="12" cy="11" r="4"/><path d="M10.500 11v.01M13.500 11v.01M10.500 15v2h3v-2M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2.500 2.500M17.500 6.500L20 4M4 20l2.500-2.500M17.500 17.500L20 20"/>'
-  });
-  const KIT = { freeze: 'ready', eye: 'eye', storm: 'bolts', roll: 'roll', fear: 'fear', men: 'crew2', hit: 'fall', leap: 'leap', net: 'net', mark: 'mark', fire: 'fire', portal: 'portal', wall: 'wall', over: 'over', curse: 'curse', soul: 'soul' };
   // Ikon for nodene i tårngruppene: d er skade, r er fart, k er toppen, a og b er spesialiseringene, s varierer
   const glyphOf = id => { const [t, q] = id.split('_'); return GLYPH[!q ? t : q === 'd' ? 'dmg' : q === 'k' ? 'vet' : q === 'a' ? 'wayA' : q === 'b' ? 'wayB' : q === 'x' ? 'coins' : q === 'v' ? 'elite' : q === 'r' ? (t === 'horn' ? 'range' : 'rate') : { stein: 'blast', frost: 'long', gift: 'long', lyn: 'chain', horn: 'charge' }[t] || 'range']; };
   const CARD = { rate: 'rate', range: 'range', gold: 'gold', cheap: 'sale', life: 'lives', slow: 'mud', armor: 'crack', boss: 'hkonge', hero: 'stand', power: 'charge', income: 'tax', r_hp: 'shield', r_speed: 'march', r_gold: 'bounty' };
   // Det som virker godt mot hver fiende: tårn, soldater (men) eller nedslag (hit)
   const WEAK = { smaa: ['stein', 'ild'], varg: ['frost', 'ild'], ravn: ['bue', 'snipe'], berg: ['gift', 'lyn'], konge: ['snipe', 'gift', 'lyn'], lege: ['bue', 'snipe'], dele: ['stein', 'ild'], unge: ['stein', 'ild'], skjold: ['bue', 'gift'], skygge: ['frost', 'lyn'], grave: ['frost', 'gift'] };
-  const PIC = root.TowerPics; // bildene til talentene og egenskapene til helten, se pics.js
-  const ULT = { kriger: 'pulse', skytter: 'storm', magiker: 'cold', bygger: 'stand', aander: 'legion' };
+  const PIC = root.TowerPics; // bildene til talentene, egenskapene og kreftene til heltene, se pics.js
   // Hver gruppe i treet har sin farge
   const TINT = { core: '#fbf3dc', attack: '#ff7a5c', master: '#ffb43d', legend: '#ffe9a8', economy: '#ffd84d', defence: '#7ed389', power: '#c79bff', bue: '#a5d65a', stein: '#d9b48a', frost: '#7cd3ff', gift: '#5fe0a0', ild: '#ff9350', snipe: '#8fb0ff', lyn: '#ffe97a', horn: '#ff9ccb', element: '#63e6e2', hunt: '#e8a36b', tactics: '#a9b8ff' };
   const HTML = `
@@ -372,7 +354,7 @@
     const skill = (q, id = game ? game.s.cls : who()) => { const k = kitOf(id)[q], t = T.kits[q === 'sun' ? 'sun' : 'arm'][k]; return [t[0] ? theme === 'scifi' && t[3] || t[0] : q === 'sun' ? N.sun[0] : N[k], t[1], t[2] || N.sun[1]]; };
     function dressKit() {
       const id = game.s.cls, key = [id, store.lang, theme].join(); if (key === kitKey) return; kitKey = key; $('.tv-act').dataset.kit = ON.kits && ON.hero ? id : '';
-      for (const [q, b] of [['sun', sol], ['men', $('[data-p=men]')], ['hit', $('[data-p=hit]')]]) { const t = skill(q); b.lastChild.innerHTML = GLYPH[KIT[kitOf(id)[q]]]; b.title = `${t[0]}: ${t[1]}`; b.setAttribute('aria-label', b.title); }
+      for (const [q, b] of [['sun', sol], ['men', $('[data-p=men]')], ['hit', $('[data-p=hit]')]]) { const t = skill(q); b.lastChild.outerHTML = PIC.power(kitOf(id)[q], theme); b.title = `${t[0]}: ${t[1]}`; b.setAttribute('aria-label', b.title); }
     }
     // Setter tema og språk på alt rundt brettet
     function dress(th) {
@@ -402,7 +384,7 @@
       sol.firstChild.style.height = s.sun / game.sunNeed * 100 + '%'; const full = s.sun >= game.sunNeed; if (full && !sol.classList.contains('full')) toast(T.isReady(skill('sun')[0])); sol.classList.toggle('full', full); sol.classList.toggle('off', full && !s.foes.length);
       go.disabled = !game.canStart(); go.textContent = !game.canStart() ? T.coming(s.wave) : T.start(s.wave + 1);
       for (const p of ['men', 'hit']) { const b = $(`[data-p=${p}]`), left = s.cd[p]; b.firstChild.style.height = (1 - left / game.wait(p)) * 100 + '%'; b.classList.toggle('full', !left); b.classList.toggle('armed', arm === p); b.setAttribute('aria-pressed', arm === p); }
-      const ub = $('.tv-ult'); ub.hidden = !ON.heroes || !s.hero; if (!ub.hidden) { const L = s.cd.ult, u = lore(s.cls).ult; ub.firstChild.style.height = (1 - L / game.wait('ult')) * 100 + '%'; ub.classList.toggle('full', !L); ub.disabled = L <= 0 && (!s.foes.length || !!s.hero.back); if (ub.dataset.k !== s.cls + store.lang) { ub.dataset.k = s.cls + store.lang; ub.lastChild.innerHTML = GLYPH[ULT[s.cls]]; ub.title = `${u[0]}: ${u[1]}`; ub.setAttribute('aria-label', ub.title); } }
+      const ub = $('.tv-ult'); ub.hidden = !ON.heroes || !s.hero; if (!ub.hidden) { const L = s.cd.ult, u = lore(s.cls).ult; ub.firstChild.style.height = (1 - L / game.wait('ult')) * 100 + '%'; ub.classList.toggle('full', !L); ub.disabled = L <= 0 && (!s.foes.length || !!s.hero.back); if (ub.dataset.k !== s.cls + store.lang) { ub.dataset.k = s.cls + store.lang; ub.lastChild.outerHTML = PIC.power('ult_' + s.cls); ub.title = `${u[0]}: ${u[1]}`; ub.setAttribute('aria-label', ub.title); } }
       $('[data-a=pause]').innerHTML = hold ? ICON.run : ICON.pause; $('[data-a=pause]').setAttribute('aria-label', hold ? T.resume : T.pause); $('.tv-stop').hidden = !hold; if (hold || demo || speed > 1) $('.tv-fast').hidden = true;
       const tall = !!t, low = tall && t.y > 8.5; box.classList.toggle('tall', tall); stage.classList.toggle('lift', tall && (low || stage.classList.contains('lift')));
       shop.hidden = tall; info.hidden = !tall;
@@ -590,11 +572,11 @@
       open(`<div class="tv-top">${tabs('path')}<span class="num tv-gems" title="${T.gems}"></span></div><div class="tv-path"></div><div class="tv-sheet"></div>`); menu.firstChild.classList.add('tv-tech'); heroSheet();
     }
     function heroSheet(refocus) {
-      const me = view5 || who(), shut = !E.heroOpen(P, me), L5 = lore(me), h = build(me), n = E.heroPts(h), lv = E.heroLevel(h), cost = E.heroCost(h), box2 = $('.tv-path'), top = box2.scrollTop, open = E.talentsOpen(h), svg = g => `<svg viewBox="0 0 24 24">${GLYPH[g]}</svg>`, stat = !Array.isArray(spotH), way = E.heroWay(h);
+      const me = view5 || who(), shut = !E.heroOpen(P, me), L5 = lore(me), h = build(me), n = E.heroPts(h), lv = E.heroLevel(h), cost = E.heroCost(h), box2 = $('.tv-path'), top = box2.scrollTop, open = E.talentsOpen(h), stat = !Array.isArray(spotH), way = E.heroWay(h);
       box2.style.setProperty('--w', A.colours(way, theme)[0]);
       box2.innerHTML = `${ON.heroes ? `<div class="tv-five" role="group" aria-label="${T.heroPick}">${HEROES.map(id => { const ok = E.heroOpen(P, id); return `<button type="button" data-a="pickhero" data-h="${id}" aria-pressed="${id === me}" aria-label="${hname(id, 1)}${ok ? '' : ', ' + T.heroShut(E.HEROES[id].open)}" class="${ok ? (store.met || {})[id] ? '' : 'can' : 'shut'}"><canvas width="120" height="120"></canvas>${ok ? '' : `<b>${ICON.lock}${E.HEROES[id].open}</b>`}</button>`; }).join('')}</div>` : ''}
         <div class="tv-idol"><canvas width="300" height="300"></canvas><div><strong>${hname(me, 1)}</strong><b>${shut ? T.heroShut(E.HEROES[me].open) : T.heroAt(lv) + (way ? `, ${L5.ways[way]}` : '')}</b>${ON.heroes ? `<p>${L5.role}</p>` : ''}<i>${[0, 1, 2, 3, 4].map(i => `<u class="${n >= E.PATH.max || i < n % 5 ? 'on' : ''}"></u>`).join('')}</i><p>${T.heroPts(n, E.PATH.max)}</p>${n ? `<button type="button" data-a="unhero">${T.reset}</button>` : ''}</div></div>
-        ${ON.heroes ? `<div class="tv-kit" data-kit="${me}">${[...(ON.kits ? ['sun', 'men', 'hit'].map(q => [KIT[E.KITS[me][q]], ...skill(q, me)]) : []), [ULT[me], ...L5.ult]].map(q => `<div class="tv-own">${svg(q[0])}<p><b>${q[1]}</b> ${q[2]}</p></div>`).join('')}</div>` : ''}
+        ${ON.heroes ? `<div class="tv-kit" data-kit="${me}">${[...(ON.kits ? ['sun', 'men', 'hit'].map(q => [E.KITS[me][q], ...skill(q, me)]) : []), ['ult_' + me, ...L5.ult]].map(q => `<div class="tv-own">${PIC.power(q[0], theme)}<p><b>${q[1]}</b> ${q[2]}</p></div>`).join('')}</div>` : ''}
         <div class="tv-skills">${Object.keys(E.PATH.stats).map(k => `<button type="button" data-a="skill" data-k="${k}" aria-pressed="${spotH === k}">${PIC.stat(me, k)}<span>${T.stats[k][0]}<b>${h[k]}/${E.PATH.each}</b></span></button>`).join('')}</div>
         <div class="tv-perks" role="group" aria-label="${T.perks}"><span></span>${['w', 'g', 'c'].map(w => `<strong style="color:${A.colours(w, theme)[2]}">${L5.ways[w]}</strong>`).join('')}${[0, 1, 2, 3, 4].map(i => `<span class="${i < open ? 'on' : ''}">${(i + 1) * E.PATH.talent}</span>${['w', 'g', 'c'].map(w => `<button type="button" data-a="perk" data-w="${w}" data-i="${i}" style="--c:${A.colours(w, theme)[0]}" aria-label="${L5.talents[w][i][0]}" aria-pressed="${!stat && spotH[0] === w && spotH[1] === i}" class="${h.t[i] === w ? 'got' : i === h.t.length && i < open ? 'free' : 'shut'}">${PIC.talent(me, w, i)}</button>`).join('')}`).join('')}</div>`;
       box2.querySelectorAll('.tv-five canvas').forEach((q, i) => ink(q, c => face(c, 'hero', HEROES[i])));
