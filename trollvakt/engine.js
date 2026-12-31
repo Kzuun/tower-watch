@@ -624,6 +624,7 @@
 
   // tech: { id: trinn } fra oppgraderingstreet. Uten tech er alt åpent (og spill lagret før treet fantes virker som før).
   // opts: { ch: [utfordringer], seed: tall for kortene }
+  const OIL = { fly: 0.6, most: 2 }; // hvor lenge en klump er i lufta, og hvor mange det er i hvert kast
   function create(mapId, saved, theme, tech, opts = {}) {
     const map = MAPS.find(m => m.id === (saved ? saved.map : mapId)) || MAPS[0];
     const ground = map.paths.map(measure), sky = map.air.map(measure), onPath = pathCells(map);
@@ -640,7 +641,7 @@
     s.ch = s.ch || []; const has = c => s.ch.includes(c); if (!saved && has('life')) s.lives = 1;
     if (!s.tough) s.tough = s.round !== 2 ? map.hp : saved ? OLD2[MAPS.indexOf(map)] || map.hp2 : map.hp2; // et påbegynt spill beholder styrken det startet med
     if (!s.life0) s.life0 = saved ? 20 + 3 * rank('lives') : s.lives;
-    s.seed = s.seed || 1; s.cards = s.cards || []; s.units = s.units || []; s.bombs = s.bombs || []; s.by = s.by || {}; s.leaks = s.leaks || {}; s.gone = s.gone || []; s.work = s.work || {}; s.cd = s.cd || { men: 12, hit: 18 }; if (s.cd.ult === undefined) s.cd.ult = 15; s.guns = s.guns || []; s.traps = s.traps || []; s.rolls = s.rolls || []; const kit = ON.kits && ON.hero ? KITS[cls] : OLDKIT, SUN = SUNS[kit.sun], sunny = k => s.sunT > 0 && kit.sun === k;
+    s.seed = s.seed || 1; s.cards = s.cards || []; s.units = s.units || []; s.bombs = s.bombs || []; s.oil = s.oil || []; s.by = s.by || {}; s.leaks = s.leaks || {}; s.gone = s.gone || []; s.work = s.work || {}; s.cd = s.cd || { men: 12, hit: 18 }; if (s.cd.ult === undefined) s.cd.ult = 15; s.guns = s.guns || []; s.traps = s.traps || []; s.rolls = s.rolls || []; const kit = ON.kits && ON.hero ? KITS[cls] : OLDKIT, SUN = SUNS[kit.sun], sunny = k => s.sunT > 0 && kit.sun === k;
     const card = id => s.cards.reduce((a, c) => a + (c === id ? 1 : 0), 0);
     if (ON.hero && !s.hero) { const p = at(ground[0], ground[0].len * 0.55); s.hero = { x: p.x, y: p.y, tx: p.x, ty: p.y, lv: 1, xp: 0, hp: C.hp, cool: 0, back: 0, last: -9, aim: 0, busy: -9 }; }
     if (!ON.hero) s.hero = null;
@@ -1011,6 +1012,12 @@
     }
     function fire(t, st, f, up) {
       t.aim = Math.atan2(f.y - t.y, f.x - t.x); t.last = s.time; emit('shot', { type: t.type });
+      if (st.pulse && s.theme === 'medieval') { // varm olje: klumpene er i lufta en stund, og skaden kommer når de lander
+        const go = OIL.fly, near = s.foes.filter(o => o.hp > 0 && !o.under && o.y > -0.6 && Math.hypot(o.x - t.x, o.y - t.y) <= st.range).sort((a, b) => a.left - b.left).slice(0, OIL.most), n = t.n || 0;
+        const pts = near.map(o => { const q = [o.x + o.dx * Math.max(0, o.v) * go, o.y + o.dy * Math.max(0, o.v) * go], l = Math.hypot(q[0] - t.x, q[1] - t.y), k = Math.min(1, st.range / (l || 1)); return [t.x + (q[0] - t.x) * k, t.y + (q[1] - t.y) * k]; });
+        while (pts.length < 2) { const a = t.aim + (n % 2 ? 1 : -1) * 0.7; pts.push([t.x + Math.cos(a) * st.range * 0.8, t.y + Math.sin(a) * st.range * 0.8]); } // minst to klumper i hvert kast
+        s.oil.push({ id: s.id++, x: t.x, y: t.y, t0: s.time, t: s.time + go, pts, st: { ...st, splash: st.range } }); return;
+      }
       if (st.pulse) { blast(t.x, t.y, { ...st, splash: st.range }); emit('pulse', { x: t.x, y: t.y, r: st.range }); return; }
       if (st.chain) {
         const pts = [[t.x, t.y - 0.45]], seen = new Set(); let cur = f, dmg = st.dmg;
@@ -1075,6 +1082,8 @@
         for (let i = 1; i < (st.multi || 1); i++) { const o = pick(t, st, hit); if (o) hit.push(o); }
         hit.forEach(o => fire(t, st, o, up.dmg)); t.cool = 1 / st.rate / up.haste;
       }
+      for (const o of s.oil) if (o.t <= s.time) { o.done = 1; blast(o.x, o.y, o.st); emit('oil', { x: o.x, y: o.y, pts: o.pts }); }
+      if (s.oil.length) s.oil = s.oil.filter(o => !o.done);
       for (const p of s.shots) {
         const st = stats(p); st.dmg *= p.up || 1; const f = p.target && s.foes.find(f => f.id === p.target);
         if (f && f.hp > 0) { p.tx = f.x; p.ty = f.y; }
@@ -1082,7 +1091,7 @@
         if (l <= go) {
           p.done = true;
           if (st.splash) { blast(p.tx, p.ty, st); emit('boom', { x: p.tx, y: p.ty, type: p.type, r: st.splash }); }
-          else if (f && f.hp > 0) strike(f, st);
+          else { if (f && f.hp > 0) strike(f, st); emit('land', { x: p.tx, y: p.ty, type: p.type, a: Math.atan2(dy, dx) }); }
         } else { p.x += dx / l * go; p.y += dy / l * go; }
       }
       s.shots = s.shots.filter(p => !p.done); s.foes = s.foes.filter(f => f.hp > 0);
@@ -1108,5 +1117,5 @@
       save: () => JSON.parse(JSON.stringify(s))
     };
   }
-  return { ON, HEROES, heroOpen, heroXp, GOOD, matchOf, goodFor, CROWD, MOOD, HERO, DIGS, POWERS, KITS, OLDKIT, SUNS, CHALLENGES, CARDS, RISKS, RISK_XP, HEAL_R, SEE_R, PATH, heroPts, heroLevel, heroWay, heroCost, heroSpent, talentsOpen, starXp, challengeXp, create, MAPS, TOWERS, FOES, LEVELS, SPECS, SPEC_LV, COLS, ROWS, TECH, needOf, techCost, techMet, techOpen, techSpent, upgradeProgress, moreMaps, mergeProgress, openTo, gemsFor, firstWin, keyOf, roundOpen, openTo2, STEP };
+  return { ON, OIL, HEROES, heroOpen, heroXp, GOOD, matchOf, goodFor, CROWD, MOOD, HERO, DIGS, POWERS, KITS, OLDKIT, SUNS, CHALLENGES, CARDS, RISKS, RISK_XP, HEAL_R, SEE_R, PATH, heroPts, heroLevel, heroWay, heroCost, heroSpent, talentsOpen, starXp, challengeXp, create, MAPS, TOWERS, FOES, LEVELS, SPECS, SPEC_LV, COLS, ROWS, TECH, needOf, techCost, techMet, techOpen, techSpent, upgradeProgress, moreMaps, mergeProgress, openTo, gemsFor, firstWin, keyOf, roundOpen, openTo2, STEP };
 });

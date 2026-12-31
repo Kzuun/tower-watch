@@ -76,6 +76,16 @@ I vinduet drar man med én finger eller mus, og zoomer med to fingre eller museh
 
 `moreMaps` tar med framgang fra da spillet hadde åtte brett: alt som var åpent, forblir åpent (`reach`).
 
+### Bevegelse
+
+Kurvene for rekyl, slag, sats og oversving ligger i `ease` i `art.js` og brukes av begge tegnestilene. `sense` i `view.js` holder styr på hvordan hvert tårn beveger seg nå (`feel`), og flekkene på bakken (`splats`). Flekkene tegnes av `splat` i `art.js` og `models.js`. Støv, dråper og gnister er `cloud`, `drops` og `sparks` i `view.js`, og det blir færre av dem med enkle effekter eller på en treg telefon.
+
+Varm olje i middelaldertemaet kaster klumper (`OIL` og `s.oil` i `engine.js`). Skaden er den samme som for ildtårnet i de andre temaene, men den kommer når klumpene lander.
+
+### Bilder som blir borte
+
+Android kan tømme ferdige lerreter mens appen ligger i bakgrunnen. Nye stillbilder skal derfor tegnes med `ink` eller `pic` i `view.js`, så `redo` kan lage dem på nytt når appen kommer fram igjen.
+
 ## Legge spillet inn i en annen app
 
 Last CSS-filen og skriptene i samme rekkefølge som `index.html`, og kall:

@@ -7,6 +7,22 @@
   const poly = (c, col, p) => { c.fillStyle = col; c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); };
   const line = (c, col, w, p) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); };
 
+  // ---------- bevegelse, felles for begge tegnestilene ----------
+  const ease = {
+    // Rekylen etter et skudd: raskt opp, mykt tilbake. 0 er ro, 1 er helt ute
+    kick(since, len) { if (!(since > 0) || since >= len) return 0; const a = Math.min(.055, len * .2); if (since < a) return Math.sin(since / a * Math.PI / 2); const q = 1 - (since - a) / (len - a); return q * q * (3 - 2 * q); },
+    // Dirring som dør ut
+    wobble: since => since > 0 && since < .8 ? Math.exp(-since * 7) * Math.sin(since * 26) : 0,
+    // Fra 0 til 1 med et lite oversving. k er sekunder
+    pop: k => !(k < .8) ? 1 : k <= 0 ? 0 : 1 - Math.exp(-k * 8) * Math.cos(k * 15),
+    // Et slag: tar sats bakover, hogger fram og går tilbake. p går fra 0 til 1
+    lunge: p => p < .42 ? -.4 * Math.sin(p / .42 * Math.PI / 2) : p < .54 ? -.4 + 1.4 * (p - .42) / .12 : .5 + .5 * Math.cos((p - .54) / .46 * Math.PI),
+    // Satsen like før helten slår. cool er sekunder til neste slag
+    wind: cool => cool > 0 && cool < .16 ? -.4 * Math.sin((1 - cool / .16) * Math.PI / 2) : 0,
+    // Hvor stor en fiende er på vei ut av porten, eller når den nettopp har dukket opp
+    grow: (f, time) => f.plain || f.y > 1 ? time - f.born < .4 ? Math.max(.1, ease.pop((time - f.born) * 1.6)) : 1 : f.d < 1.6 ? Math.min(1, .5 + Math.max(0, f.y + .5)) : 1,
+    fight: (f, time) => f.stop && !f.under ? ease.lunge((time * 1.5 + f.id * .37) % 1) : 0
+  };
   function spruce(c, x, y, k = 1, seed = 0) {
     c.save(); c.translate(x, y); c.scale(k, k);
     ell(c, 'rgba(12,40,34,.35)', 6, 13, 15, 5);
@@ -298,7 +314,7 @@
     troll_ild: (c, v, over) => { if (!over) for (const s of [-1, 1]) flame(c, s * 9, 5, .5 + S * .16, v.time + s); else { for (let i = 0; i < 5; i++) ell(c, i % 2 ? '#8b9994' : '#66757a', -12 + i * 6, 9 + (i % 4 ? 2.500 : 0), 4, 3.200); if (S > 1) for (const s of [-1, 1]) { line(c, '#5f6a78', 2.600, [[s * 14, 11], [s * 13, -6]]); flame(c, s * 13, -6, .42, v.time * 1.1 + s); } } },
     orc_ild: (c, v, over) => { if (!over && S > 1) for (const [x, y] of [[-16, -6], [-10, -16], [16, 2]]) flame(c, x, y + Math.sin(v.time * 2 + x) * 2, .42, v.time + x); },
     medieval_stein: (c, v, over) => { c.scale(1, 1); if (!over) { for (const a of [-13, 13]) { ell(c, '#3d2514', a, 8, 5.500, 5.500); ell(c, S > 1 ? '#e4b53c' : '#8d98a6', a, 8, 3.500, 3.500); } if (S > 1) flag(c, -13, -24, '#b83242', '#ffd23f', v.time, 11, 8); } else line(c, S > 1 ? '#ffd23f' : '#c9d1d8', 2, [[-8, 2], [7, 2]]); },
-    medieval_ild: (c, v, over) => { if (!over) { for (const s of [-1, 1]) line(c, '#5c3a1e', 3, [[s * 15, 11], [s * 12, -18]]); line(c, S > 1 ? '#e4b53c' : '#5c3a1e', 3, [[-13, -18], [13, -18]]); if (S > 1) for (const s of [-1, 1]) flame(c, s * 13, -18, .4, v.time + s); } },
+    medieval_ild: (c, v, over) => { if (!over) { for (const s of [-1, 1]) line(c, '#5c3a1e', 3, [[s * 15, 11], [s * 12, -18]]); line(c, S > 1 ? '#e4b53c' : '#5c3a1e', 3, [[-13, -18], [13, -18]]); if (S > 1) for (const s of [-1, 1]) flame(c, s * 13, -18, .4, v.time * .5 + s); } },
     scifi_ild: (c, v, over) => { for (const s of [-1, 1]) if (over) { bar(c, '#e9edf8', '#98a1c0', s * 13 - 2.500, 0, 5, 14 + S * 3); ell(c, S > 1 ? '#ffd23f' : '#ff8a4a', s * 13, -8 - S, 2.600, 2.600); } else if (S > 1) flame(c, s * 7, -2, .5, v.time + s, ['#ff5d8f', '#ff9a4a', '#fff0b0']); },
     scifi_gift: (c, v, over) => { for (const s of S > 1 ? [-1, 1] : [1]) if (!over) { ell(c, '#5a8f1c', s * 12, 0, 5, 7); ell(c, '#c6f56b', s * 12 - 1, -1, 3.600, 5); ell(c, '#e9edf8', s * 12, -7, 4, 2); } if (over && S > 1) { c.fillStyle = '#ffd23f'; c.fillRect(-7, -15, 14, 2.400); } },
     scifi_lyn: (c, v, over) => { for (const s of S > 1 ? [-1, 1] : [1]) if (!over) { line(c, '#7f88a8', 3.400, [[s * 13, 9], [s * 13, -7]]); ell(c, '#98a1c0', s * 13, -9, 4, 4); ell(c, '#f4f6fd', s * 13 - 1, -10, 2, 1.800); if (Math.sin(v.time * 7 + s) > .3) line(c, '#bff6ff', 1.400, [[s * 12, -10], [s * 8, -15], [s * 7, -12], [s * 2, -18]]); } if (over && S > 1) { c.strokeStyle = '#ffd23f'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, -18, 11, 4, 0, 0, TAU); c.stroke(); } },
@@ -349,7 +365,7 @@
       gift: (c, v) => { c.scale(v.left, 1); person(c, '#3a3640', '#211f26', { skin: '#e8dcc0', hat: 'wide', ha: '#3a3640', hb: '#17151a' }); poly(c, '#e8dcc0', [[2, -12], [16, -6], [3, -5]]); ell(c, '#17151a', 3, -9.5, 2, 2); held(c, v, () => { ell(c, '#6fbf3a', 9, 6, 4, 4.5); ell(c, '#d4f59a', 8, 5, 1.6, 1.8); }); },
       lyn: (c, v) => { c.scale(v.left, 1); person(c, '#3f6f8c', '#284c63', { beard: '#e9e4d3', hat: 'cap', ha: '#8a3fa8', hb: '#5f2878' }); line(c, '#b8792f', 2.4, [[10, 10], [10, -10]]); line(c, '#e0a04a', 2, [[5, -7], [15, -7]]); if (v.kick) { c.globalAlpha = v.kick * .6; ell(c, '#fff3a0', 10, -16, 13, 13); c.globalAlpha = 1; } ell(c, '#e0a04a', 10, -16, 6, 6); ell(c, '#ffe98a', 9, -17, 3.5, 3.5); },
       snipe: (c, v) => turret(c, v, '#9a6438', '#5c3a1e', () => { bar(c, '#a8733f', '#6b4020', -13, 0, 29, 6); line(c, '#4a525d', 3.4, [[5, -15], [12, -7], [13, 0], [12, 7], [5, 15]]); line(c, '#f7f1df', 1, [[5, -15], [v.kick ? 9 : -7, 0], [5, 15]]); if (!v.kick) { line(c, '#f7f1df', 2.4, [[-7, 0], [21, 0]]); poly(c, '#c9d1d8', [[20, -4], [28, 0], [20, 4]]); } }),
-      ild: (c, v) => { flame(c, -6, 10, .5, v.time); flame(c, 6, 10, .5, v.time + 1); c.save(); c.translate(0, -5); pot(c, '#ff9a1f', '#ffe58a', v.time); c.restore(); if (v.kick) flame(c, 0, -8, v.kick * .8, v.time); },
+      ild: (c, v) => { const t = v.time * .5; flame(c, -6, 10, .5, t); flame(c, 6, 10, .5, t + 1); c.save(); c.translate(0, -5); c.rotate(v.tip * .3 * v.left); pot(c, '#ff9a1f', '#ffe58a', t); c.restore(); },
       horn: (c, v) => { person(c, '#e4b53c', '#a87a1a', { hat: 'cap', ha: '#b83242', hb: '#841c2b' }); line(c, '#ffd76a', 2.6, [[4, -7], [21, -14]]); poly(c, '#ffd76a', [[19, -17], [26, -20], [27, -12], [20, -11]]); poly(c, '#b83242', [[9, -8], [18, -12], [18, 2], [14, -1], [9, 5]]); waves(c, 25, -17, (Math.sin(v.time * 3) + 1) / 2, '#e4b53c'); }
     },
     scifi: {
@@ -387,15 +403,17 @@
   let GROW = true; // av: tårnene ser ut som før på alle nivåer
   function tower(c, type, x, y, o = {}) { // o: theme, lv, spec, aim, since, time
     const v = { theme: 'troll', lv: 0, aim: -.5, since: 9, time: 0, x, type, ...o }, b = BASE[v.theme], lv = v.lv, s = GROW ? lv > 3 ? 2 : lv > 1 ? 1 : 0 : 0;
-    v.kick = Math.max(0, 1 - v.since * 5); v.left = Math.cos(v.aim) < 0 ? -1 : 1;
+    v.kick = ease.kick(v.since, .34); if (v.tip == null) v.tip = v.kick; v.left = Math.cos(v.aim) < 0 ? -1 : 1;
     c.save(); c.translate(x, y);
+    if (v.pop != null && v.pop !== 1) { c.translate(0, 13); c.scale(Math.max(.02, v.pop), Math.max(.02, v.pop + (v.pop - 1) * .6)); c.translate(0, -13); }
     ell(c, 'rgba(12,24,34,.38)', 4 + s * 2, 14, 18 + s * 3, 7 + s); let up = 0;
     if (s) up = plinth(c, v.theme, s, v.time);
     else { ell(c, b[0], 0, 11, 16, 7.5); ell(c, b[1], 0, 8.5, 15.5, 7); ell(c, b[2], 2, 9, 12.5, 5); }
     c.translate(0, -up); if (lv > 0) c.scale(1 + lv * .025, 1 + lv * .025);
     S = s; TH = v.theme; const sp = GROW && v.spec && SPEC[type + '_' + v.spec], plus = s && PLUS[TH + '_' + type];
     if (sp) sp(c, v, true); if (plus) { c.save(); plus(c, v, false); c.restore(); }
-    c.save(); const f = TOWER[v.theme][type]; if (f) f(c, v); else trollTower(c, type, v); c.restore();
+    const z = JUICE ? ease.wobble(v.since) * ({ stein: .1, snipe: .09, bue: .05 }[type] || .06) + Math.sin(v.time * 2.2 + x) * .01 : 0;
+    c.save(); c.translate(0, 9); c.scale(1 + z, 1 - z); c.translate(0, -9); const f = TOWER[v.theme][type]; if (f) f(c, v); else trollTower(c, type, v); c.restore();
     if (plus) { c.save(); plus(c, v, true); c.restore(); } if (s) parapet(c, TH, s); if (sp) sp(c, v, false); S = 0;
     c.restore();
     const col = v.spec === 'b' ? '#7fe3f5' : '#ffd23f';
@@ -404,7 +422,7 @@
   const SKIN = { smaa: ['#7d9a4a', '#56732f', '#b0c46c'], berg: ['#7c8487', '#555f65', '#a8b0ae'], konge: ['#8a7a56', '#5e5038', '#b5a376'] };
   function trollFoe(c, f, time, stone) {
     const x = f.x * U, y = f.y * U, k = { smaa: .8, varg: .85, ravn: .9, berg: 1.12, konge: 1.75 }[f.type];
-    const t = stone ? 0 : time * (f.type === 'varg' ? 14 : 8) * (f.v ? Math.min(1, f.v) + .3 : 0) + f.id, bob = Math.abs(Math.sin(t)) * 2;
+    const t = (f.d || 0) * (f.type === 'varg' ? 7.5 : 9) + f.id, bob = Math.abs(Math.sin(t)) * 2;
     const flip = f.dx < -.1 ? -1 : 1, cold = !stone && f.slowT > time;
     c.save(); c.translate(x, y);
     if (f.type === 'ravn') {
@@ -577,7 +595,7 @@
   };
   // Åndemanerens hjelpere: skjeletter, åndeulver eller droner
   function helper(c, u, time, theme) {
-    const x = u.x * U, y = u.y * U, s = Math.sin(time * 9 + u.id) * (u.walk ? 3 : 0), left = Math.cos(u.aim || 0) < 0 ? -1 : 1, hit = time - u.last < .1 ? Math.sin(time * 16) * 3 : 0, out = Math.min(1, (u.end - time) / 1.5), q = PAL.aander[theme];
+    const x = u.x * U, y = u.y * U, s = Math.sin(time * 9 + u.id) * (u.walk ? 3 : 0), left = Math.cos(u.aim || 0) < 0 ? -1 : 1, hit = time - u.last < .1 ? ease.lunge((time * 2 + u.id * .37) % 1) * 5 : 0, out = Math.min(1, (u.end - time) / 1.5), q = PAL.aander[theme];
     c.save(); c.translate(x, y); c.globalAlpha = Math.max(.2, out); ell(c, 'rgba(12,30,30,.3)', 1, 9, 8, 3); if (u.rage > time) { c.globalAlpha *= .4; ell(c, q[4], 0, -2, 15, 15); c.globalAlpha = Math.max(.2, out); } c.scale(left * .95, .95);
     if (theme === 'scifi') { const f = Math.sin(time * 4 + u.id) * 2 - 6; c.translate(hit, f); for (const k of [-9, 9]) { line(c, '#434a70', 2, [[0, 0], [k, -4]]); c.globalAlpha *= .6; ell(c, '#d4fdff', k, -5, 6, 1.800); c.globalAlpha = out; } ell(c, '#59628a', 0, 0, 8, 6.500); ell(c, '#c9cfe2', -1, -1.500, 6.500, 4.600); ell(c, '#182c40', 4, 0, 3.200, 3.200); ell(c, '#5af4ff', 4.500, 0, 1.900, 1.900); line(c, '#434a70', 2, [[5, 4], [11, 5]]); }
     else if (theme === 'orc') { c.globalAlpha *= .85; for (const [a, k] of [[-7, s], [-3, -s], [5, s], [8, -s]]) line(c, '#6fb4e0', 2.600, [[a, 2], [a + k, 10]]); ell(c, '#6fb4e0', 0, -1, 11, 6); ell(c, '#c9ecff', -1, -3, 9, 4); ell(c, '#9fd8ff', 11 + hit, -5, 5.500, 5); poly(c, '#c9ecff', [[8, -8], [9, -15], [12, -9]]); poly(c, '#9fd8ff', [[14 + hit, -6], [20 + hit, -3], [14 + hit, -1]]); ell(c, '#fff', 12 + hit, -6, 1.400, 1.400); line(c, '#9fd8ff', 3.400, [[-10, -2], [-17, -8 + s]]); }
@@ -586,7 +604,7 @@
   }
   // Byggmesterens lille tårn
   function gun(c, g, time, theme) {
-    const q = PAL.bygger[theme], k = Math.max(0, 1 - (time - g.last) * 6), left = g.end - time; c.save(); c.translate(g.x * U, g.y * U); if (left < 3 && Math.sin(time * 14) > .3) c.globalAlpha = .45;
+    const q = PAL.bygger[theme], k = ease.kick(time - g.last, .22), left = g.end - time; c.save(); c.translate(g.x * U, g.y * U); if (left < 3 && Math.sin(time * 14) > .3) c.globalAlpha = .45;
     ell(c, 'rgba(12,30,30,.33)', 2, 9, 12, 5); for (const x of [-8, 8]) line(c, theme === 'scifi' ? '#434a70' : '#4e3019', 3, [[x * .3, 0], [x, 9]]); ell(c, theme === 'scifi' ? '#59628a' : '#7a4e2b', 0, 1, 8, 5.500); ell(c, q[3], 0, -2, 7, 5.500);
     c.translate(0, -4); c.rotate(g.aim); c.translate(-k * 4, 0); poly(c, theme === 'scifi' ? '#2b2f4c' : '#3a2618', [[-7, -4.500], [16, -3], [16, 3], [-7, 4.500]]); poly(c, q[0], [[-7, -4.500], [16, -3], [16, 0], [-7, 0]]); if (k > .3) { ell(c, '#ffd76a', 20, 0, 6 * k, 5 * k); ell(c, '#fff', 19, 0, 3 * k, 2.600 * k); } c.restore();
   }
@@ -617,7 +635,7 @@
     if (f.tagT > time) { c.save(); c.translate(x, (y + top) / 2); c.rotate(time * 1.5); c.strokeStyle = '#ff3b2a'; c.lineWidth = 2.600; c.beginPath(); c.arc(0, 0, 15, 0, TAU); c.stroke(); for (let i = 0; i < 4; i++) { const a = i * 1.571; line(c, '#ff3b2a', 2.600, [[Math.cos(a) * 10, Math.sin(a) * 10], [Math.cos(a) * 20, Math.sin(a) * 20]]); } c.restore(); }
   }
   const TEAM = { troll: ['#4d8a4a', '#2f6335', '#8d98a6'], orc: ['#2f62a8', '#1f4580', '#c9d1d8'], medieval: ['#b83242', '#841c2b', '#c9d1d8'], scifi: ['#c9cfe2', '#7f88a8', '#ff8a4a'] };
-  const turned = (aim, since) => ({ aim, left: Math.cos(aim) < 0 ? -1 : 1, kick: Math.max(0, 1 - since * 3) });
+  const turned = (aim, since) => ({ aim, left: Math.cos(aim) < 0 ? -1 : 1, kick: ease.kick(since, .38) });
   // Heltens utstyr. Hvert heltenivå legger til noe: 2 skulderplater, 3 kappe, 4 større våpen, 5 hjelmpryd, 6 gullbelte og medaljong,
   // 7 våpenet lyser, 8 vinger, 9 krone av lys, 10 kuler i bane, 11 flammer. Fargen følger veien.
   const WAY = { w: ['#e5432a', '#8f1f12', '#ffb45a'], g: ['#2f7fd6', '#1b4a8c', '#9fe0ff'], c: ['#e4a91f', '#96660c', '#fff0a8'] }, OWN = { troll: '#2f6d8c', orc: '#2f62a8', medieval: '#b83242', scifi: '#25b8c8' };
@@ -639,13 +657,13 @@
   }
   let ranked = { L: 1, way: '', t: 0 };
   function hero(c, h, time, theme, max, L = 1, way = '', cls = 'kriger') {
-    const x = h.x * U, y = h.y * U, v = turned(h.aim, time - h.last), hop = h.walk ? Math.abs(Math.sin(time * 12)) * 3 : 0;
+    const x = h.x * U, y = h.y * U, v = turned(h.aim, time - h.last), sway = h.walk ? Math.sin(time * 12) * .06 : Math.sin(time * 1.4) * .015, breath = h.walk ? 0 : Math.sin(time * 2.4) * .012, hop = h.walk ? Math.abs(Math.sin(time * 12)) * 3 : 0;
     c.strokeStyle = L > 1 ? colours(way, theme)[2] : '#ffd23f'; c.lineWidth = L > 5 ? 2.800 : 2; c.beginPath(); c.ellipse(x, y + 11, 15 + L * .3, 6 + L * .1, 0, 0, TAU); c.stroke(); const Z = 1.25 + L * .022; ranked = { L, way, theme, t: time };
-    c.save(); c.translate(x + Math.cos(h.aim) * v.kick * 5, y - hop - 3); c.scale(Z * v.left, Z); v.aim = v.left > 0 ? h.aim - v.kick * .9 : h.aim + v.kick * .9; const w = { ...v, left: 1, aim: v.left > 0 ? v.aim : Math.PI - v.aim }; heroBack(c, L, way, theme, time, h.walk); if (CLASS[cls]) CLASS[cls](c, w, theme, PAL[cls][theme]); else HEROES[theme](c, w); heroFront(c, L, way, theme, time, cls); c.restore(); ranked = { L: 1 }; life(c, h, max, x, y - 33 - L);
+    c.save(); c.translate(x + Math.cos(h.aim) * v.kick * 5, y - hop - 3); c.translate(0, 12); c.rotate(sway); c.scale(1 + breath, 1 - breath); c.translate(0, -12); if (!v.kick && !h.walk && time - h.last < 3) v.kick = ease.wind(h.cool); c.scale(Z * v.left, Z); v.aim = v.left > 0 ? h.aim - v.kick * .9 : h.aim + v.kick * .9; const w = { ...v, left: 1, aim: v.left > 0 ? v.aim : Math.PI - v.aim }; heroBack(c, L, way, theme, time, h.walk); if (CLASS[cls]) CLASS[cls](c, w, theme, PAL[cls][theme]); else HEROES[theme](c, w); heroFront(c, L, way, theme, time, cls); c.restore(); ranked = { L: 1 }; life(c, h, max, x, y - 33 - L);
   }
   const life = (c, h, max, x, top) => { if (!max || h.hp >= max) return; c.fillStyle = '#1b1a27'; c.fillRect(x - 14, top - 1, 28, 5); c.fillStyle = '#6fdc6a'; c.fillRect(x - 13, top, 26 * Math.max(0, h.hp / max), 3); };
   function soldier(c, u, time, theme) {
-    const v = turned(u.aim || 0, 9), k = time - u.last < .1 ? Math.sin(time * 16) : 0, q = TEAM[theme]; c.save(); c.translate(u.x * U, u.y * U); ell(c, 'rgba(12,30,30,.33)', 2, 9, 9, 3.4); c.scale(.82 * v.left, .82);
+    const v = turned(u.aim || 0, 9), k = time - u.last < .1 ? ease.lunge((time * 2 + u.id * .37) % 1) * 1.6 : 0, q = TEAM[theme]; c.save(); c.translate(u.x * U + Math.cos(u.aim || 0) * k * 2, u.y * U + Math.sin(u.aim || 0) * k * 2); ell(c, 'rgba(12,30,30,.33)', 2, 9, 9, 3.4); c.scale(.82 * v.left, .82);
     person(c, q[0], q[1], { hat: 'kettle', ha: q[2], hb: q[1] }); line(c, theme === 'scifi' ? '#59628a' : '#6b4426', 2.2, [[2 + k * 3, 3], [18 + k * 3, -3]]); poly(c, theme === 'scifi' ? '#5af4ff' : '#e6edea', [[17 + k * 3, -6], [25 + k * 3, -5], [18 + k * 3, 0]]); shield(c, -5, 3, .6, q[0], q[1], '#e4b53c'); c.restore(); life(c, u, 70, u.x * U, u.y * U - 24);
   }
   // Nedslaget som faller. q går fra 0 til 1
@@ -657,8 +675,12 @@
   let JUICE = true, buf = null, flashAt = -1, flashes = 0;
   // Fienden med blink og et lite rykk bakover når den nettopp ble truffet
   function foe(c, f, time, held, theme = 'troll', noMarks) {
-    const J = JUICE && !held && f.jolt && !f.under ? Math.max(0, 1 - (time - f.jolt) / .16) : 0;
-    if (J > 0) { c.save(); c.translate(-(f.dx || 0) * J * 4, -(f.dy || 0) * J * 4); body(c, f, time, held, theme); if (flashAt !== time) { flashAt = time; flashes = 0; } if (J > .3 && flashes++ < 12) white(c, f, time, theme, J); c.restore(); } else body(c, f, time, held, theme);
+    const J = JUICE && !held && f.jolt && !f.under ? Math.max(0, 1 - (time - f.jolt) / .16) : 0, live = JUICE && !held && !f.under && !f.plain; c.save();
+    if (live) { // vugger når den går, tar sats og hogger når noen sperrer veien, og vokser ut av porten
+      const x = f.x * U, y = f.y * U + 11, ph = (f.d || 0) * (f.type === 'varg' ? 7.5 : 9) + f.id, go = f.v > 0 && f.type !== 'ravn' && !(f.stunT > time) ? 1 : 0, L = ease.fight(f, time), g = ease.grow(f, time), sq = go * Math.cos(ph * 2) * .035 - L * .05, side = f.dx < -.1 ? -1 : 1;
+      c.translate(x + (f.dx || 0) * L * 7, y + (f.dy || 0) * L * 7); c.rotate(go * Math.sin(ph) * .05 + L * .17 * side); c.scale(g * (1 + sq), g * (1 - sq)); c.translate(-x, -y);
+    }
+    if (J > 0) { c.save(); c.translate(-(f.dx || 0) * J * 4, -(f.dy || 0) * J * 4); body(c, f, time, held, theme); if (flashAt !== time) { flashAt = time; flashes = 0; } if (J > .3 && flashes++ < 12) white(c, f, time, theme, J); c.restore(); } else body(c, f, time, held, theme); c.restore();
     if (!noMarks) marks(c, f, time, held, theme);
   }
   function white(c, f, time, theme, a) {
@@ -688,7 +710,7 @@
     if (f.type === 'unge') { const g = { ...f, type: 'smaa', x: 0, y: 0 }; c.save(); c.translate(x, y + 5); c.scale(.66, .66); if (theme === 'scifi') { c.scale(.75, .75); NEW.dele(c, { s: 0, time }, theme); } else body(c, g, time, held, theme); c.restore(); }
     else if (theme === 'troll' && !NEW[f.type]) trollFoe(c, f, time, held);
     else {
-      const k = { smaa: .85, varg: .88, ravn: .95, berg: 1.12, konge: 1.7, lege: .88, dele: 1.05, skjold: .95, skygge: .92, grave: .9 }[f.type], t = still ? 0 : time * (f.type === 'varg' ? 14 : 8) * (f.v ? Math.min(1, f.v) + .3 : 0) + f.id;
+      const k = { smaa: .85, varg: .88, ravn: .95, berg: 1.12, konge: 1.7, lege: .88, dele: 1.05, skjold: .95, skygge: .92, grave: .9 }[f.type], t = (f.d || 0) * (f.type === 'varg' ? 7.5 : 9) + f.id;
       const v = { s: Math.sin(t) * 3, r: Math.sin(t) * 5, w: still ? 2 : Math.sin(time * 11 + f.id) * 8, time: still ? 0 : time };
       ell(c, 'rgba(12,16,34,.33)', x + 3, y + (air ? 15 : 12 * k), (air ? 9 : 13) * k, 4.4 * k);
       c.save(); c.translate(x, y - (air ? 10 - Math.sin(time * 3 + f.id) * 2 : Math.abs(Math.sin(t)) * 1.5)); c.scale(f.dx < -.1 ? -k : k, k); if (NEW[f.type]) { if (held && theme === 'troll') c.filter = 'grayscale(1)'; NEW[f.type](c, v, theme, f); c.filter = 'none'; } else FOE[theme][f.type](c, v); c.restore();
@@ -707,14 +729,34 @@
   }
 
   function shot(c, p, time, theme = 'troll') {
-    const x = p.x * U, y = p.y * U, sci = theme === 'scifi', a = Math.atan2(p.ty - p.y, p.tx - p.x);
-    const spin = (r, draw) => { c.save(); c.translate(x, y); c.rotate(r); draw(); c.restore(); };
-    if (p.type === 'bue') spin(a, () => { if (sci) { line(c, '#1fb8c4', 5, [[-7, 0], [6, 0]]); line(c, '#e0fffb', 2, [[-6, 0], [6, 0]]); } else { line(c, '#6b3f1f', 2, [[-9, 0], [5, 0]]); poly(c, '#f4f7f3', [[5, -3], [11, 0], [5, 3]]); poly(c, '#c23a22', [[-11, -3], [-6, 0], [-11, 3]]); } });
-    else if (p.type === 'snipe') spin(a, () => { if (sci) { line(c, '#ff5d8f', 5, [[-26, 0], [8, 0]]); line(c, '#fff', 2, [[-26, 0], [8, 0]]); } else if (theme === 'orc') { c.globalAlpha = .4; line(c, '#fff', 2, [[-22, 0], [0, 0]]); c.globalAlpha = 1; ell(c, '#2b2f36', 2, 0, 3.4, 3); } else { line(c, '#6b4426', 2.6, [[-16, 0], [8, 0]]); poly(c, '#e6edea', [[7, -4], [17, 0], [7, 4]]); } });
-    else if (p.type === 'stein') { const z = Math.sin(Math.min(1, p.gone / p.full) * Math.PI) * 34, q = { troll: ['#5d6d70', '#a9b6b0'], orc: ['#22262c', '#6a737d'], medieval: ['#59636f', '#a3adb8'], scifi: ['#c2501f', '#ffd08a'] }[theme]; ell(c, 'rgba(12,20,34,.3)', x, y + 8, 6, 3); ell(c, q[0], x, y - z, 7, 7); ell(c, q[1], x - 1.5, y - z - 1.5, 4.2, 4); }
-    else if (p.type === 'gift') { ell(c, '#4f8a1c', x, y, 5.5, 5.5); ell(c, '#c9f27a', x - 1.2, y - 1.2, 3, 3); }
-    else if (theme === 'medieval') { ell(c, '#17151a', x, y, 5.5, 5); ell(c, '#59555f', x - 1.5, y - 1.5, 1.8, 1.5); }
-    else spin(time * 9, () => { for (let i = 0; i < 3; i++) { c.rotate(Math.PI / 3); line(c, '#f4fdff', 2.2, [[-6, 0], [6, 0]]); } });
+    const x = p.x * U, y = p.y * U, sci = theme === 'scifi', a0 = Math.atan2(p.ty - p.y, p.tx - p.x), k = Math.min(1, p.gone / p.full), high = p.type === 'bue' && !sci ? Math.min(11, p.full * 4) : 0, a = Math.atan2(Math.sin(a0) - Math.cos(k * Math.PI) * high * .06, Math.cos(a0)), lift = Math.sin(k * Math.PI) * high;
+    const tail = (col, w, len, al, z = lift) => { const L = Math.min(len, p.gone * U); for (const [q, o] of [[1, .4], [.55, 1]]) { c.globalAlpha = al * o; line(c, col, w, [[x - Math.cos(a) * L * q, y - z - Math.sin(a) * L * q], [x, y - z]]); } c.globalAlpha = 1; };
+    const beads = (cols, n, gap, size, al, h) => { for (let i = n; i > 0; i--) { const b = p.gone * U - i * gap; if (b < 0) continue; const z = h ? h(b / U / p.full) : 0; c.globalAlpha = al * (1 - i / (n + 1)); ell(c, cols[i % cols.length], x - Math.cos(a0) * i * gap, y - z - Math.sin(a0) * i * gap + Math.sin(time * 12 + i * 2) * 1.2, size * (1 - i / (n + 2)), size * (1 - i / (n + 2))); } c.globalAlpha = 1; };
+    const spin = (r, draw) => { c.save(); c.translate(x, y - lift); c.rotate(r); draw(); c.restore(); };
+    if (p.type === 'bue') { tail(sci ? '#5af4ff' : '#fffbe6', 2, 22, .45); spin(a, () => { if (sci) { line(c, '#1fb8c4', 5, [[-7, 0], [6, 0]]); line(c, '#e0fffb', 2, [[-6, 0], [6, 0]]); } else { line(c, '#6b3f1f', 2, [[-9, 0], [5, 0]]); poly(c, '#f4f7f3', [[5, -3], [11, 0], [5, 3]]); poly(c, '#c23a22', [[-11, -3], [-6, 0], [-11, 3]]); } }); }
+    else if (p.type === 'snipe') { tail(sci ? '#ff5d8f' : '#fff6d8', 3, 46, .35); spin(a, () => { if (sci) { line(c, '#ff5d8f', 5, [[-26, 0], [8, 0]]); line(c, '#fff', 2, [[-26, 0], [8, 0]]); } else if (theme === 'orc') { c.globalAlpha = .4; line(c, '#fff', 2, [[-22, 0], [0, 0]]); c.globalAlpha = 1; ell(c, '#2b2f36', 2, 0, 3.4, 3); } else { line(c, '#6b4426', 2.6, [[-16, 0], [8, 0]]); poly(c, '#e6edea', [[7, -4], [17, 0], [7, 4]]); } }); }
+    else if (p.type === 'stein') { const z = Math.sin(Math.min(1, p.gone / p.full) * Math.PI) * 34, q = { troll: ['#5d6d70', '#a9b6b0'], orc: ['#22262c', '#6a737d'], medieval: ['#59636f', '#a3adb8'], scifi: ['#c2501f', '#ffd08a'] }[theme]; ell(c, 'rgba(12,20,34,.3)', x, y + 8, 7 - z * .06, 3.4 - z * .03); beads(sci ? ['#ff9a4a', '#ffd08a'] : theme === 'orc' ? ['#6a6a6a', '#c9c2b4'] : ['#cbb892', '#e6d8b6'], 5, 7, 6, .5, k => Math.sin(Math.max(0, k) * Math.PI) * 34); c.save(); c.translate(x, y - z); c.rotate(time * 7); poly(c, q[0], [[-7, -3], [-3, -7], [4, -6], [7.500, 0], [5, 6], [-2, 7], [-7, 3]]); ell(c, q[1], -1.5, -1.5, 4.2, 4); c.restore(); }
+    else if (p.type === 'gift') { beads(['#8fd636', '#b8ee5a'], 4, 7, 5, .7); const w = Math.sin(time * 18) * .8; ell(c, '#4f8a1c', x, y, 5.5 + w, 5.5 - w); ell(c, '#c9f27a', x - 1.2, y - 1.2, 3, 3); }
+    else if (theme === 'medieval') { beads(['#17151a', '#2b272f'], 4, 6, 4.5, .9); const w = Math.sin(time * 18) * .7; ell(c, '#17151a', x, y, 5.5 + w, 5 - w); ell(c, '#59555f', x - 1.5, y - 1.5, 1.8, 1.5); }
+    else { beads(['#dffaff', '#9fe6f7'], 5, 7, 3, .8); spin(time * 9, () => { for (let i = 0; i < 3; i++) { c.rotate(Math.PI / 3); line(c, '#f4fdff', 2.2, [[-6, 0], [6, 0]]); } }); }
   }
-  root.TowerArt = { SKY, LIT, torches, shade, weather, ripples, treesOf, sway, smoke, shadows, corpse, flame, FALL, colours, set juice(q) { JUICE = q; }, set grow(q) { GROW = q; }, get grow() { return GROW; }, U, LAND, land, tower, foe, marks, shot, life, hero, soldier, helper, gun, trap, wall, boulder, signs, PAL, falling, ell, line, poly };
+  // Varm olje: klumpene i lufta. at gir plassen til klump nummer i, felles for begge tegnestilene: [x, y, høyde, andel]
+  const OILS = ['#6e3206', '#e07c14', '#ffd58a'];
+  const oilAt = (o, i, time, back = 0) => { const n = i * .07, k = Math.max(0, Math.min(1, ((time - o.t0) / (o.t - o.t0) - n) / (1 - n) - back)), [x, y] = o.pts[i]; return [o.x + (x - o.x) * k, o.y + (y - o.y) * k, .85 * (1 - k) + Math.sin(k * Math.PI) * .75, k]; };
+  function oil(c, o, time) {
+    o.pts.forEach((_, i) => {
+      const [x, y, z, k] = oilAt(o, i, time); if (!k) return; const X = x * U, Y = (y - z) * U, s = 1 - i * .08; ell(c, 'rgba(30,14,4,.3)', X, y * U + 3, 6 - z * 2, 3 - z);
+      for (let j = 3; j > 0; j--) { const [a, b, h, q] = oilAt(o, i, time, j * .07); if (q) ell(c, j === 2 ? OILS[1] : OILS[0], a * U, (b - h) * U + j * .8, (4.6 - j) * s, (4.6 - j) * s); }
+      const [px, py, pz] = oilAt(o, i, time, .04), a = Math.atan2(Y - (py - pz) * U, X - px * U), w = Math.sin(time * 15 + i * 2) * .7; c.save(); c.translate(X, Y); c.rotate(a); ell(c, OILS[0], 0, 0, (8 + w) * s, (6.2 - w) * s); ell(c, OILS[1], .4, -.4, (6.6 + w) * s, (4.8 - w) * s); c.restore(); ell(c, OILS[2], X - 1.6, Y - 2, 2 * s, 1.5 * s);
+    });
+  }
+  // Flekken på bakken etter et treff. q: { x, y, r, k: oil | gift | frost | tar | crack, id }. age er sekunder, svarer false når den er borte
+  const SPLAT = { oil: ['#6e3206', '#e07c14', '#ffd58a', 1], gift: ['#4f8a1c', '#a6e63c', '#dcf7a0', .9], frost: ['#8fd0e6', '#d5f1f5', '#ffffff', .7], tar: ['#0f0d11', '#2b272f', '#6a6570', 1], crack: ['#5a4630', '#7a6244', '#7a6244', .8] };
+  function splat(c, q, age) {
+    const [a, b, l, T] = SPLAT[q.k]; if (age >= T) return false; const g = ease.pop(age * 1.8) * q.r, out = Math.min(1, (T - age) / (T * .5)), x = q.x * U, y = q.y * U + 4; c.save(); c.globalAlpha = out * (q.k === 'crack' ? .4 : .85);
+    for (let i = 0; i < 6; i++) { const v = i * 1.047 + q.id, d = g * (.75 + rnd(q.id + i) * .5); ell(c, a, x + Math.cos(v) * d, y + Math.sin(v) * d * .5, g * .34, g * .2); } ell(c, a, x, y, g, g * .55); ell(c, b, x, y - .6, g * .78, g * .4); if (q.k !== 'crack') ell(c, l, x - g * .25, y - g * .14, g * .2, g * .09); c.restore(); return true;
+  }
+  // Lerretene som er tegnet på forhånd, lages på nytt. Android kan tømme dem mens appen ligger i bakgrunnen
+  const renew = () => { puffy = buf = null; };
+  root.TowerArt = { ease, oil, oilAt, OILS, splat, SPLAT, renew, SKY, LIT, torches, shade, weather, ripples, treesOf, sway, smoke, shadows, corpse, flame, FALL, colours, set juice(q) { JUICE = q; }, set grow(q) { GROW = q; }, get grow() { return GROW; }, U, LAND, land, tower, foe, marks, shot, life, hero, soldier, helper, gun, trap, wall, boulder, signs, PAL, falling, ell, line, poly };
 })(self);
