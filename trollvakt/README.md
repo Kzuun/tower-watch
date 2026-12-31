@@ -6,6 +6,7 @@ Lett tower defence uten avhengigheter og uten bildefiler. Åpne `index.html` i e
 - `text.js`: all tekst på engelsk og norsk, og navnene i hvert tema.
 - `art.js`: alle tegninger for de fire temaene, laget med kode.
 - `view.js` og `style.css`: skjerm, trykk, menyer, lyd og lagring.
+- `pics.js`: bildene til talentene og egenskapene på heltesiden, satt sammen av små SVG-deler. Nytt talent: legg bildet i `PICS`
 - `account.js`: innlogging og lagring på nett, brukt av `index.html` når serveren i `publisering/lagring-api.md` finnes.
 - `manifest.webmanifest`, `sw.js` og ikonene: installering på telefonen og spilling uten nett. `sw.js` skal aldri røre `api/`.
 - `sim.js`: `node sim.js` sjekker balansen, se under.
