@@ -82,6 +82,8 @@ Kurvene for rekyl, slag, sats og oversving ligger i `ease` i `art.js` og brukes 
 
 Varm olje i middelaldertemaet kaster klumper (`OIL` og `s.oil` i `engine.js`). Skaden er den samme som for ildtårnet i de andre temaene, men den kommer når klumpene lander.
 
+Bålet i trolltemaet har et eget angrep (`EMBER`, `embers`, `ignite` og `burnTurn` i `engine.js`). Det kaster ildklumper som ligger i `s.oil` mens de er i lufta, og blir til brennende felter i `s.fields` når de lander. Felter fra samme bål legges ikke sammen, og `EMBER.dmg` er satt slik at tårnet gjør omtrent like mye skade som ildtårnet i de andre temaene. Teksten ligger i `OWN` i `text.js`.
+
 ### Bilder som blir borte
 
 Android kan tømme ferdige lerreter mens appen ligger i bakgrunnen. Nye stillbilder skal derfor tegnes med `ink` eller `pic` i `view.js`, så `redo` kan lage dem på nytt når appen kommer fram igjen.
