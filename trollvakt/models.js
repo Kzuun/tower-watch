@@ -1,7 +1,7 @@
 /* Tower Watch – animerte 3D-modeller av tårn, fiender og landskap. Bygd av grunnformene i gl.js.
    Modeller ser mot +x, y er sideveis, z er opp. En figur er rundt 1 høy. */
 (function (root) {
-  const GL = root.TowerGL, A = root.TowerArt, sin = Math.sin, cos = Math.cos, PI = Math.PI, U = A.U;
+  const GL = root.TowerGL, A = root.TowerArt, sin = Math.sin, cos = Math.cos, PI = Math.PI, U = A.U, ease = A.ease;
   const mix = (a, b, k) => a + (b - a) * k, hash = n => { const x = sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
   const WOOD = '#7a4e2b', DARKWOOD = '#4e3019', STEEL = '#aeb9c4', IRON = '#5b6570', GOLD = '#e8b534', SKIN = '#e9b48a', BONE = '#efe3c8', BLACK = '#1c1a20', M = { g: .75 };
 
@@ -31,12 +31,12 @@
   const geared = o => { const g = GEAR[TH], hi = S > 1, tall = o.hat === 'wizard' || o.hat === 'wide'; return { ...o, cape: g[0], pads: hi ? GOLD : g[1], fat: (o.fat || 1) * (1 + S * .05), ...(hi ? TH === 'troll' ? { horns: 1 } : tall ? { halo: 1 } : { crown: 1 } : {}) }; };
   function human(m, o, v) {
     if (S && !v.plain) o = geared(o);
-    const f = o.fat || 1, ph = v.ph || 0, amp = v.amp || 0, br = sin((v.t || 0) * 2.2) * .008, bob = Math.abs(cos(ph)) * .035 * amp, skin = o.skin || SKIN, dark = o.dark || o.top;
-    m.push(0, 0, bob, 0, 0, sin(ph) * .05 * amp);
+    const f = o.fat || 1, ph = v.ph || 0, amp = v.amp || 0, br = sin((v.t || 0) * 2.2) * .008, bob = Math.abs(cos(ph)) * .035 * amp, skin = o.skin || SKIN, dark = o.dark || o.top, t = v.t || 0, calm = 1 - amp;
+    m.push(0, sin(ph) * .018 * amp, bob, 0, 0, sin(ph) * .06 * amp + sin(t * 1.3) * .018 * calm);
     if (o.robe) { m.add('taper', 0, 0, .27, .46 * f, .44 * f, .54, o.robe).add('tube', 0, 0, .035, .47 * f, .45 * f, .05, dark); }
-    else for (const s of [1, -1]) { const p = ph + (s > 0 ? 0 : PI), x = sin(p) * .17 * amp, z = Math.max(0, cos(p)) * .1 * amp - bob, h = [0, .1 * s * f, .32]; const k = [x * .5 + .05, .11 * s * f, .2 + z * .6]; m.rod(h, k, .068 * (o.leg || 1), o.pants || dark).rod(k, [x, .11 * s * f, .08 + z], .058 * (o.leg || 1), o.pants || dark); m.add('box', x + .04, .11 * s * f, .05 + z, .21 * (o.leg || 1), .12 * (o.leg || 1), .1, o.boots || '#3a2618', { g: o.metal ? .8 : 0 }); }
-    m.push(0, 0, .3, 0, (v.lean || 0) + .06 * amp, 0);
-    if (o.cape) for (let i = 0; i < 3; i++) m.add('box', -.15 * f - i * .035 - amp * .02 * i, 0, .24 - i * .15, .035, (.3 + i * .05) * f, .18, i % 2 ? o.cape : o.cape, { ry: .18 + .07 * sin(ph * 2 + i) * amp });
+    else for (const s of [1, -1]) { const p = ph + (s > 0 ? 0 : PI), x = sin(p) * .17 * amp, z = Math.max(0, cos(p)) * .1 * amp - bob, h = [0, .1 * s * f, .32]; const k = [x * .5 + .05, .11 * s * f, .2 + z * .6]; m.rod(h, k, .068 * (o.leg || 1), o.pants || dark).rod(k, [x, .11 * s * f, .08 + z], .058 * (o.leg || 1), o.pants || dark); m.add('box', x + .04, .11 * s * f, .05 + z, .21 * (o.leg || 1), .12 * (o.leg || 1), .1, o.boots || '#3a2618', { g: o.metal ? .8 : 0, ry: -x * 1.7 }); }
+    m.push(0, 0, .3, -sin(ph) * .13 * amp, (v.lean || 0) + .07 * amp + cos(ph * 2) * .02 * amp, 0);
+    if (o.cape) for (let i = 0; i < 3; i++) m.add('box', -.15 * f - i * .035 - amp * .02 * i, 0, .24 - i * .15, .035, (.3 + i * .05) * f, .18, i % 2 ? o.cape : o.cape, { ry: .18 + (.12 + .1 * sin(ph * 2 - i)) * amp + .05 * sin(t * 1.9 - i * .8) });
     m.add('taper', 0, 0, .16 + br, .34 * f, .4 * f, .4, o.top, { g: o.metal ? .8 : .05 }).add('ball', 0, 0, .3 + br, .27 * f, .38 * f, .2, o.top, { g: o.metal ? .8 : .05 });
     if (o.belly) m.add('ball', .06 * f, 0, .1, .32 * f, .38 * f, .34, o.belly);
     m.add('tube', 0, 0, .035, .35 * f, .41 * f, .06, o.belt || '#4a2d18').add('box', .17 * f, 0, .035, .03, .08, .07, GOLD, M);
@@ -47,7 +47,7 @@
       m.rod(a, e, w * 1.1, o.sleeve || o.top, 'pill', { g: o.metal ? .8 : 0 }).rod(e, h, w, o.fore || o.sleeve || o.top, 'pill', { g: o.metal ? .8 : 0 }).add('ball', ...h, w * 2.3, w * 2.3, w * 2.3, o.glove || skin);
       if (W) { m.push(...h); W(m); m.pop(); }
     }
-    m.push(.02, 0, .5 + br, v.look || 0, sin(ph * 2) * .04 * amp, 0, o.head || 1); head(m, o, skin, v); m.pop(); m.pop(); m.pop();
+    m.push(.02, 0, .5 + br, (v.look || 0) + sin(ph) * .1 * amp + sin(t * .6) * sin(t * .23) * .3 * calm, sin(ph * 2) * .05 * amp, 0, o.head || 1); head(m, o, skin, v); m.pop(); m.pop(); m.pop();
   }
   function head(m, o, skin, v) {
     m.add('ball', 0, 0, .02, .33, .33, .34, skin);
@@ -81,7 +81,7 @@
   // ---------- firbeinte ----------
   function beast(m, o, v) {
     const ph = v.ph, a = v.amp, h = o.h || .34, b = Math.abs(sin(ph)) * .05 * a, L = o.leg || .045;
-    m.push(0, 0, b, 0, sin(ph * 2) * .06 * a, 0);
+    m.push(0, 0, b, 0, sin(ph) * .1 * a, 0); m.squash(1 + cos(ph) * .03 * a, 1 - cos(ph) * .03 * a);
     for (const [x, y, p] of [[.24, .1, 0], [.24, -.1, .6], [-.24, .1, 2.6], [-.24, -.1, 3.2]]) { const s = sin(ph + p) * .2 * a, u = Math.max(0, cos(ph + p)) * .13 * a, k = [x + s * .5 + (x < 0 ? -.05 : .03), y, h * .55 + u * .5]; m.rod([x, y, h + .04], k, L * 1.35, o.c).rod(k, [x + s, y, .05 + u - b], L, o.d).add('ball', x + s + .02, y, .035 + u - b, .1, .08, .07, o.hoof || o.d); }
     m.rod([-.2, 0, h + .1], [.2, 0, h + .12], .15, o.c).add('ball', .2, 0, h + .13, .34, .32, .36, o.c).add('ball', -.22, 0, h + .11, .3, .28, .3, o.c);
     if (o.cloth) { m.add('box', -.03, 0, h + .2, .5, .36, .1, o.cloth); for (const s of [1, -1]) m.add('box', -.03, .185 * s, h + .06, .5, .03, .3, o.cloth, { rx: .12 * s }).add('box', -.03, .2 * s, h - .08, .5, .03, .04, GOLD, M); }
@@ -276,12 +276,12 @@
     },
     medieval: {
       bue: (m, v) => human(m, { top: '#b83242', dark: '#841c2b', pants: '#5b4630', skirt: '#841c2b', hat: 'kettle', hc: '#b6c0ca', hd: '#8d98a6' }, { t: v.t, amp: 0, lean: -v.k * .1, R: [.12 - v.k * .06, .08, .3], L: [.32 - v.k * .06, .08, .3], RW: m => { m.push(.02, -.03, .05); m.rod([-.14, 0, 0], [.34, 0, 0], .034, '#8a5a32').rod([.28, 0, .02], [.2, .26, .02], .02, IRON).rod([.28, 0, .02], [.2, -.26, .02], .02, IRON); const q = v.k > .1 ? .2 : .2 - v.d * .22; m.rod([.2, .26, .02], [q, 0, .03], .007, '#fff', 'tube').rod([.2, -.26, .02], [q, 0, .03], .007, '#fff', 'tube'); if (v.d > .3) m.rod([q, 0, .04], [.44, 0, .04], .014, WOOD, 'tube').rod([.42, 0, .04], [.5, 0, .04], .028, STEEL, 'cone', M); m.pop(); } }),
-      stein: (m, v) => { for (const s of [1, -1]) m.rod([-.3, .17 * s, .04], [.3, .17 * s, .04], .035, DARKWOOD).rod([-.22, .17 * s, .04], [0, .12 * s, .62], .034, WOOD).rod([.22, .17 * s, .04], [0, .12 * s, .62], .034, WOOD); m.rod([-.26, -.17, .05], [-.26, .17, .05], .03, WOOD).rod([.26, -.17, .05], [.26, .17, .05], .03, WOOD).rod([0, -.16, .62], [0, .16, .62], .032, IRON, 'tube', M); const a = v.k > 0 ? mix(-.75, 1.3, sin(Math.min(1, (1 - v.k) * 2.2) * PI / 2) * (v.k > .5 ? 1 : v.k * 2)) : -.75; m.push(0, 0, .62, 0, a); m.rod([.24, 0, 0], [-.6, 0, 0], .032, '#a8733f'); m.push(.24, 0, 0, 0, -a); m.add('box', 0, 0, -.14, .2, .24, .24, '#841c2b').add('box', 0, 0, -.14, .21, .25, .04, IRON, M).pop(); if (v.k < .15) m.add('rock', -.6, 0, .06, .18, .18, .18, '#97a2ad'); m.pop(); },
+      stein: (m, v) => { const k = v.q ?? v.k; for (const s of [1, -1]) m.rod([-.3, .17 * s, .04], [.3, .17 * s, .04], .035, DARKWOOD).rod([-.22, .17 * s, .04], [0, .12 * s, .62], .034, WOOD).rod([.22, .17 * s, .04], [0, .12 * s, .62], .034, WOOD); m.rod([-.26, -.17, .05], [-.26, .17, .05], .03, WOOD).rod([.26, -.17, .05], [.26, .17, .05], .03, WOOD).rod([0, -.16, .62], [0, .16, .62], .032, IRON, 'tube', M); const a = k > 0 ? mix(-.75, 1.3, sin(Math.min(1, (1 - k) * 2.2) * PI / 2) * (k > .5 ? 1 : k * 2)) : -.75; m.push(0, 0, .62, 0, a); m.rod([.24, 0, 0], [-.6, 0, 0], .032, '#a8733f'); m.push(.24, 0, 0, 0, -a); m.add('box', 0, 0, -.14, .2, .24, .24, '#841c2b').add('box', 0, 0, -.14, .21, .25, .04, IRON, M).pop(); if (k < .15) m.add('rock', -.6, 0, .06, .18, .18, .18, '#97a2ad'); m.pop(); },
       frost: (m, v) => { m.push(-.06, .04, 0); human(m, { top: '#8a7a5a', dark: '#5f5238', pants: '#4a4030', hat: 'hood', hc: '#6b5d42', hd: '#4f4430', glove: BLACK }, { t: v.t, amp: 0, lean: v.k * .3, R: v.k > .1 ? [.36, .2, .26] : [-.1, .26, .4], L: [.16, .22, .12], RW: m => { m.rod([0, 0, 0], [.2, 0, .1], .02, WOOD); if (v.k < .3) m.add('ball', .24, 0, .12, .16, .16, .14, '#1a171c', { g: 1 }); } }); m.pop(); m.push(.2, -.24, 0); m.add('tube', 0, 0, .15, .28, .28, .3, WOOD).add('ring', 0, 0, .08, .31, .31, .3, IRON, M).add('ring', 0, 0, .23, .31, .31, .3, IRON, M).add('tube', 0, 0, .3, .24, .24, .02, '#141217', { g: 1 }).pop(); },
       gift: (m, v) => human(m, { skin: '#2a272f', robe: '#34303b', top: '#34303b', dark: '#1c1a20', hat: 'wide', hc: '#26232b', hd: '#6d4a86', beak: 1, cape: '#26232b', eyes: .01 }, { t: v.t, amp: 0, lean: v.k * .25, R: v.k > .1 ? [.38, .16, .3] : [.16, .26, .2], RW: m => { if (v.k < .3) m.add('ball', .03, 0, .05, .16, .16, .17, '#8fd636', { e: .5, g: 1 }).add('tube', .03, 0, .16, .06, .06, .08, '#d9e6c0', { g: 1 }); }, L: [.14, .28, .06], LW: m => m.rod([0, 0, -.32], [0, 0, .34], .02, DARKWOOD).add('ball', 0, 0, .36, .08, .08, .08, STEEL, M) }),
       lyn: (m, v) => { m.push(-.1, .06, 0); mage({ robe: '#3f6f8c', top: '#3f6f8c', dark: '#284c63', beard: '#efeadb', beardL: 1.1, hat: 'cap', hc: '#7d3a98' }, '#ffe14d')(m, v); m.pop(); m.push(.2, -.2, 0); m.add('taper', 0, 0, .1, .26, .26, .2, '#a86a2a', M); for (let i = 0; i < 4; i++) m.add('ring', 0, 0, .22 + i * .07, .2 - i * .02, .2 - i * .02, .3, '#e09a4a', M); m.add('ball', 0, 0, .56, .19 + v.k * .1, .19 + v.k * .1, .19 + v.k * .1, '#ffe98a', { e: .5 + v.k * .5, g: 1 }).pop(); },
       snipe: (m, v) => { m.add('taper', 0, 0, .15, .34, .34, .3, DARKWOOD); for (let i = 0; i < 4; i++) { const a = i * 1.571 + .785; m.rod([0, 0, .22], [cos(a) * .32, sin(a) * .32, .03], .035, WOOD); } m.push(-v.k * .08, 0, .4, 0, -.06); m.rod([-.4, 0, 0], [.42, 0, 0], .05, '#9a6438'); const q = v.k > .05 ? .26 : .26 - v.d * .5; for (const s of [1, -1]) { m.rod([.36, 0, .04], [.34, .26 * s, .04], .035, IRON, 'pill', M).rod([.34, .26 * s, .04], [.2 - v.d * .04, .46 * s, .04], .028, IRON, 'pill', M).rod([.2 - v.d * .04, .46 * s, .04], [q, 0, .06], .008, '#fff', 'tube').add('tube', -.34, .1 * s, 0, .16, .16, .03, WOOD, { rx: PI / 2 }); } if (v.k < .1) m.rod([q, 0, .08], [.56, 0, .08], .02, WOOD, 'tube').rod([.54, 0, .08], [.72, 0, .08], .05, STEEL, 'cone', M); m.pop(); },
-      ild: (m, v) => { for (let i = 0; i < 5; i++) { const a = i * 1.257; m.push(cos(a) * .2, sin(a) * .2, 0); fire(m, .5, v.t + i); m.pop(); } for (const s of [1, -1]) m.rod([0, .36 * s, 0], [0, .33 * s, .8], .03, WOOD); m.rod([0, -.36, .8], [0, .36, .8], .03, WOOD); m.push(0, 0, .24, 0, v.k * .5); cauldron(m, '#ff9a1f', v.t, .95); m.rod([0, .24, .38], [0, 0, .56], .012, IRON).rod([0, -.24, .38], [0, 0, .56], .012, IRON).pop(); },
+      ild: (m, v) => { for (let i = 0; i < 5; i++) { const a = i * 1.257; m.push(cos(a) * .2, sin(a) * .2, 0); fire(m, .5, v.t + i); m.pop(); } for (const s of [1, -1]) m.rod([0, .36 * s, 0], [0, .33 * s, .8], .03, WOOD); m.rod([0, -.36, .8], [0, .36, .8], .03, WOOD); m.push(0, 0, .24, 0, (v.tip ?? v.k) * .55 + sin(v.t * 1.6) * .03); cauldron(m, '#ff9a1f', v.t, .95); m.rod([0, .24, .38], [0, 0, .56], .012, IRON).rod([0, -.24, .38], [0, 0, .56], .012, IRON).pop(); },
       horn: (m, v) => human(m, { top: '#e4b53c', dark: '#a87a1a', pants: '#b83242', hat: 'cap', hc: '#b83242', feather: '#fff', cape: '#b83242' }, { t: v.t, amp: 0, lean: -.12 - .05 * sin(v.t * 3), R: [.24, .08, .46], L: [.1, .28, .08], RW: m => { m.push(0, -.08, .03, 0, -.3); m.rod([-.12, 0, 0], [.48, 0, 0], .018, GOLD, 'tube', M).add('cone', .52, 0, 0, .22, .22, .2, GOLD, { ry: -PI / 2, g: .8 }); for (let i = 0; i < 4; i++) m.add('box', .08 + i * .08, sin(v.t * 4 + i) * .012, -.14, .085, .02, .24, i % 2 ? '#b83242' : '#841c2b'); m.pop(); } })
     },
     scifi: {
@@ -358,9 +358,10 @@
   };
   let GROW = true, JUICE = true;
   function tower(m, theme, type, lv, spec, yaw, v) {
+    if (type === 'ild' && theme === 'medieval') v = { ...v, t: v.t * .5 }; // varm olje bobler og brenner roligere enn bålene
     TH = theme; S = GROW ? lv > 3 ? 2 : lv > 1 ? 1 : 0 : 0; const h = pad(m, theme, lv, spec, v.t), s = (.82 + lv * .03), k = theme + '_' + type;
     if (GROW && spec) { m.push(0, 0, h); SPEC[type + '_' + spec](m, v); m.pop(); }
-    m.push(0, 0, h, FACE[type] ? (type === 'horn' ? 1.1 : theme === 'orc' || theme === 'medieval' && type === 'lyn' ? yaw : 1.2) : yaw, 0, 0, s); if (S && PLUS[k]) PLUS[k](m, v); TOWER[theme][type](m, v); m.pop(); S = 0;
+    m.push(0, 0, h, FACE[type] ? (type === 'horn' ? 1.1 : theme === 'orc' || theme === 'medieval' && type === 'lyn' ? yaw : 1.2) : yaw, 0, 0, s); if (v.w) m.squash(1 + v.w, 1 - v.w); if (S && PLUS[k]) PLUS[k](m, v); TOWER[theme][type](m, v); m.pop(); S = 0;
   }
 
   // ---------- landskap ----------
@@ -439,32 +440,38 @@
     if (f.type === 'skygge') return { sink: -k * .9, size: Math.max(.02, 1 - k), spin: k * 7 };
     if (f.type === 'dele') return { size: k < .16 ? 1 + k * 2 : Math.max(.02, 1.32 - (k - .16) * 6) };
     if (f.type === 'berg') return { fall: Math.min(1, k * k * 3) * 1.5, sink: k > .7 ? (k - .7) * 1.3 : 0 };
-    return { fall: Math.min(1, k * 3.500) * 1.5, spin: (f.id % 2 ? 1 : -1) * Math.min(1, k * 3) * .9, sink: k < .3 ? -sin(k / .3 * PI) * .22 : k > .55 ? (k - .55) * 1.3 : 0 };
+    const q = Math.min(1, k * 3.2), e = Math.max(0, k - .3125);
+    return { fall: q * q * 1.5 - (e ? Math.abs(sin(e * 16)) * .16 * Math.exp(-e * 9) : 0), spin: (f.id % 2 ? 1 : -1) * Math.min(1, k * 3) * .9, sink: k < .3 ? -sin(k / .3 * PI) * .22 : k > .55 ? (k - .55) * 1.3 : 0 };
   }
   function create(canvas) {
-    const g = GL.create(canvas); if (!g) return null; const m = g.pen; let ang = new Map(), dead = [], last = null, slow = 0, frames = 0;
-    const turn = (id, to, dt, sp) => { let a = ang.has(id) ? ang.get(id) : to, d = (to - a + PI * 3) % (PI * 2) - PI; if (d < -PI) d += PI * 2; a += d * Math.min(1, dt * sp); ang.set(id, a); return a; };
+    const g = GL.create(canvas); if (!g) return null; const m = g.pen; let ang = new Map(), dead = [], last = null, gait = new Map(), bank = 0;
+    const turn = (id, to, dt, sp) => { let a = ang.has(id) ? ang.get(id) : to, d = (to - a + PI * 3) % (PI * 2) - PI; if (d < -PI) d += PI * 2; a += d * Math.min(1, dt * sp); bank = Math.max(-1, Math.min(1, d)); ang.set(id, a); return a; };
+    const walk = (id, on, dt) => { const a = gait.has(id) ? gait.get(id) : on, b = a + (on - a) * Math.min(1, dt * 11); gait.set(id, b); return b; }; // myk overgang mellom å stå og å gå
     function foe(f, theme, t, held, a, o = {}) {
       const still = held || f.stunT > t, air = f.type === 'ravn', speed = { smaa: 8, varg: 13, ravn: 0, berg: 5.6, konge: 4.6, dele: 6.5, unge: 12, skjold: 7 }[f.type] ?? 8;
-      const v = { ph: f.d * speed * .95 + f.id, amp: still || !f.v ? 0 : 1, t: (still ? 0 : t) + f.id, held: still, f };
+      const v = { ph: f.d * speed * .95 + f.id, amp: o.amp ?? (still || !f.v ? 0 : 1), t: (still ? 0 : t) + f.id, held: still, f };
       m.tint = held && theme === 'troll' ? STONE : f.slowT > t ? (theme === 'medieval' ? TAR : COLD) : f.psnT > t ? SICK : null; const J = JUICE && !held && f.jolt ? Math.max(0, 1 - (t - f.jolt) / .16) : 0; m.glow = J * J * .75;
-      const s = SIZE[f.type]; m.push(f.x - (f.dx || 0) * J * .07, (f.y - (f.dy || 0) * J * .07) / GL.SE, (air ? .95 + sin(t * 3 + f.id) * .06 : 0) - (o.sink || 0), a + (o.spin || 0), -J * .16, 0, s * (o.size || 1)); if (o.fall) m.push(0, 0, 0, 0, 0, o.fall); FOE[theme][f.type](m, v); if (o.fall) m.pop(); m.pop(); m.tint = null; m.glow = 0;
+      const L = JUICE && !still && !o.gone ? ease.fight(f, t) : 0, n = L * .13 - J * .07;
+      const s = SIZE[f.type] * (JUICE && !o.gone ? ease.grow(f, t) : 1), q = JUICE && !air ? cos(v.ph * 2) * .025 * v.amp - L * .05 : 0; m.push(f.x + (f.dx || 0) * n, (f.y + (f.dy || 0) * n) / GL.SE, (air ? .95 + sin(t * 3 + f.id) * .06 : 0) - (o.sink || 0), a + (o.spin || 0), L * .3 - J * .16, (o.bank || 0) * (air ? .5 : .22), s * (o.size || 1)); if (q) m.squash(1 + q, 1 - q); if (o.fall) m.push(0, 0, 0, 0, 0, o.fall); FOE[theme][f.type](m, v); if (o.fall) m.pop(); m.pop(); m.tint = null; m.glow = 0;
     }
     const api = {
       get ok() { return g.ok; }, set onback(f) { g.onback = f; }, lift: f => (f.type === 'ravn' ? .95 : 0) * GL.CE + SIZE[f.type] * ({ varg: .95, ravn: .5, berg: 1.25, konge: 1.35, grave: f.under ? .5 : 1.15, unge: .72 }[f.type] || 1.15) * GL.CE,
-      scene(map, onPath, E, theme, px, py, mood, torches) { const [i, w] = paint(map, onPath, E, theme, px, py); build(g.still, map, onPath, E, theme, px, py); for (const [x, y] of torches || []) { const k = g.still; k.push(x, y / GL.SE, 0); k.rod([0, 0, 0], [0, 0, .42], .03, theme === 'scifi' ? IRON : DARKWOOD, 'tube').add('dome', 0, 0, .5, .16, .16, -.12, IRON, M).add('cone', 0, 0, .6, .13, .13, .26, theme === 'scifi' ? '#5af4ff' : '#ffb02e', { e: 1 }).add('cone', 0, 0, .57, .08, .08, .18, '#fff0b0', { e: 1 }); k.pop(); } g.scene(i, w, [-px - .5, -py - .5, E.COLS + px - .5, E.ROWS + py - .5], lit(LOOK[theme], mood)); ang = new Map(); dead = []; last = null; },
-      draw(game, theme, dt, cam, ghost, rank, foes = game.s.foes) {
+      scene(map, onPath, E, theme, px, py, mood, torches) { const [i, w] = paint(map, onPath, E, theme, px, py); build(g.still, map, onPath, E, theme, px, py); for (const [x, y] of torches || []) { const k = g.still; k.push(x, y / GL.SE, 0); k.rod([0, 0, 0], [0, 0, .42], .03, theme === 'scifi' ? IRON : DARKWOOD, 'tube').add('dome', 0, 0, .5, .16, .16, -.12, IRON, M).add('cone', 0, 0, .6, .13, .13, .26, theme === 'scifi' ? '#5af4ff' : '#ffb02e', { e: 1 }).add('cone', 0, 0, .57, .08, .08, .18, '#fff0b0', { e: 1 }); k.pop(); } g.scene(i, w, [-px - .5, -py - .5, E.COLS + px - .5, E.ROWS + py - .5], lit(LOOK[theme], mood)); ang = new Map(); gait = new Map(); dead = []; last = null; },
+      draw(game, theme, dt, cam, ghost, rank, feel, splats) { // feel: hvordan hvert tårn beveger seg nå, se view.js
+        const foes = game.s.foes;
         const s = game.s, t = s.time, held = game.sunny('freeze'); m.reset();
-        for (const q of s.towers) { const since = t - q.last, st = game.stats(q), v = { t: t + q.id, k: Math.max(0, 1 - since * 3.2), d: Math.min(1, since * Math.max(.6, st.rate || 1) * 1.15), lv: q.lv }; m.push(q.x, (q.y + .06) / GL.SE, 0); tower(m, theme, q.type, q.lv, q.spec, turn('t' + q.id, q.last < 0 ? 1.0 : Math.atan2(sin(q.aim), cos(q.aim)), dt, 14), v); m.pop(); }
+        for (const q of s.towers) { const since = t - q.last, st = game.stats(q), r = Math.min(1, since * Math.max(.6, st.rate || 1) * 1.15), g = feel && feel.get(q.id) || {}, v = { t: t + q.id, k: ease.kick(since, .36), q: Math.max(0, 1 - since * 2.6), d: r * r * (3 - 2 * r), lv: q.lv, tip: g.tip, w: JUICE ? ease.wobble(since) * ({ stein: .09, snipe: .07 }[q.type] || .045) : 0 }; m.push(q.x, (q.y + .06) / GL.SE, 0); if (g.pop != null && g.pop !== 1) m.squash(Math.max(.02, g.pop), Math.max(.02, g.pop + (g.pop - 1) * .6)); tower(m, theme, q.type, q.lv, q.spec, turn('t' + q.id, q.last < 0 ? 1.0 : Math.atan2(sin(q.aim), cos(q.aim)), dt, 14), v); m.pop(); }
         if (ghost) { m.tint = ghost.ok ? null : { c: [.9, .1, .06], k: .75 }; m.push(ghost.x, (ghost.y + .06) / GL.SE, 0); tower(m, theme, ghost.type, ghost.lv || 0, null, 1, { t, k: 0, d: 1 }); m.pop(); m.tint = null; }
-        const now = new Map(); for (const f of foes) { if (f.y > -.5) foe(f, theme, t, held, turn('f' + f.id, Math.atan2(f.dy, f.dx), dt, 9)); now.set(f.id, f); }
-        if (last) for (const [id, f] of last) if (!now.has(id)) { if (!f.out && f.y > -.4 && dead.length < 24) dead.push({ f: { ...f, v: 0 }, at: t, a: ang.get('f' + id) || 0 }); ang.delete('f' + id); }
-        last = now; const LONG = f => !JUICE ? .9 : f.type === 'konge' ? 2.2 : f.type === 'berg' ? 1.3 : 1; dead = dead.filter(q => t - q.at < LONG(q.f) && t >= q.at); for (const q of dead) foe({ ...q.f, hit: -9, jolt: 0, rush: 0, sh: 0 }, theme, q.at, held, q.a, fallen(q.f, t - q.at));
-        const h = s.hero; if (h && !h.back) { m.push(h.x, (h.y + .06) / GL.SE, h.up || 0); m.add('ring', 0, 0, .03, .95, .95, .3, '#ffd23f', { e: .6 }); m.push(0, 0, 0, turn('hero', h.aim, dt, 12), 0, 0, .96); hero(m, theme, { ph: t * 12, amp: h.walk ? 1 : 0, t, k: Math.max(0, 1 - (t - h.last) * 3.4), ...rank }); m.pop(); m.pop(); }
-        for (const u of s.units) { m.push(u.x, u.y / GL.SE, 0, u.wall ? (u.aim || 0) + PI : turn('u' + u.id, u.aim || 0, dt, 12), 0, 0, u.wall ? .95 : .68); (u.wall ? wall : u.bone ? helper : soldier)(m, theme, { ph: u.bone ? t * 10 + u.id : 0, amp: u.walk ? 1 : 0, t: t + u.id, k: t - u.last < .12 ? .5 + .5 * sin(t * 16) : 0 }); if (u.rage > t) m.add('ring', 0, 0, .04, .9, .9, .4, '#eaffda', { e: .9 }); m.pop(); }
-        for (const q of s.guns || []) { m.push(q.x, (q.y + .06) / GL.SE, 0, 0, 0, 0, q.end - t < 1 ? Math.max(.2, q.end - t) : 1.1); gun(m, theme, { a: turn('g' + q.id, q.aim, dt, 14), k: Math.max(0, 1 - (t - q.last) * 5) }); m.pop(); }
+        const now = new Map(); for (const f of foes) { if (f.y > -.5) { const a = turn('f' + f.id, Math.atan2(f.dy, f.dx), dt, 9), b = bank; foe(f, theme, t, held, a, { bank: b, amp: walk('f' + f.id, held || f.stunT > t || !f.v ? 0 : 1, dt) }); } now.set(f.id, f); }
+        if (last) for (const [id, f] of last) if (!now.has(id)) { if (!f.out && f.y > -.4 && dead.length < 24) dead.push({ f: { ...f, v: 0 }, at: t, a: ang.get('f' + id) || 0 }); ang.delete('f' + id); gait.delete('f' + id); }
+        last = now; const LONG = f => !JUICE ? .9 : f.type === 'konge' ? 2.2 : f.type === 'berg' ? 1.3 : 1; dead = dead.filter(q => t - q.at < LONG(q.f) && t >= q.at); for (const q of dead) foe({ ...q.f, hit: -9, jolt: 0, rush: 0, sh: 0 }, theme, q.at, held, q.a, { ...fallen(q.f, t - q.at), gone: 1 });
+        const h = s.hero; if (h && !h.back) { m.push(h.x, (h.y + .06) / GL.SE, h.up || 0); m.add('ring', 0, 0, .03, .95, .95, .3, '#ffd23f', { e: .6 }); m.push(0, 0, 0, turn('hero', h.aim, dt, 12), 0, 0, .96); { const k = ease.kick(t - h.last, .42); hero(m, theme, { ph: t * 11, amp: walk('hero', h.walk ? 1 : 0, dt), t, k: k || h.walk || t - h.last > 3 ? k : ease.wind(h.cool), ...rank }); } m.pop(); m.pop(); }
+        for (const u of s.units) { m.push(u.x, u.y / GL.SE, 0, u.wall ? (u.aim || 0) + PI : turn('u' + u.id, u.aim || 0, dt, 12), 0, 0, u.wall ? .95 : .68); (u.wall ? wall : u.bone ? helper : soldier)(m, theme, { ph: u.bone ? t * 10 + u.id : 0, amp: walk('u' + u.id, u.walk ? 1 : 0, dt), t: t + u.id, k: t - u.last < .12 ? ease.lunge((t * 2 + u.id * .37) % 1) * 1.1 : 0 }); if (u.rage > t) m.add('ring', 0, 0, .04, .9, .9, .4, '#eaffda', { e: .9 }); m.pop(); }
+        for (const q of s.guns || []) { m.push(q.x, (q.y + .06) / GL.SE, 0, 0, 0, 0, q.end - t < 1 ? Math.max(.2, q.end - t) : 1.1); gun(m, theme, { a: turn('g' + q.id, q.aim, dt, 14), k: ease.kick(t - q.last, .26) }); m.pop(); }
         for (const q of s.rolls) { m.push(q.x, (q.y + .06) / GL.SE, 0, q.aim || 0, 0, 0, 1); boulder(m, theme, { t }); m.pop(); }
         for (const p of s.shots) shot(p, theme, t);
+        for (const o of s.oil) oil(o, t);
+        for (const q of splats || []) splat(q, t - q.at);
         g.frame(cam[0], cam[1], cam[2], t);
       },
       lighten: () => g.lighten(),
@@ -475,9 +482,26 @@
       face(c, s, theme, kind, rank, t = 1, k = 0) { if (!g.ok) return false; m.reset(); m.push(0, 0, kind === 'ravn' ? .4 : 0, .6); const v = { ph: .6, amp: rank ? 0 : .4, t, k, f: { sh: 3 }, ...rank }; if (kind === 'hero') hero(m, theme, v); else FOE[theme][kind](m, v); m.pop(); const z = { konge: .56, berg: .6, dele: .66, unge: 1 }[kind] || .72; g.icon(c, 0, 0, s, s * z, s * .5, s * .84, LOOK[theme]); return true; },
       free: () => g.lose()
     };
+    // Klumpene med varm olje i lufta, med dråper etter seg
+    function oil(o, t) {
+      o.pts.forEach((_, i) => {
+        const [x, y, z, k] = A.oilAt(o, i, t); if (!k) return; const [px, py, pz] = A.oilAt(o, i, t, .05), Y = y / GL.SE, w = sin(t * 15 + i * 2) * .025, s = 1 - i * .08, dx = x - px, dy = Y - py / GL.SE, dz = z - pz;
+        for (let j = 1; j < 4; j++) { const [a, b, h, q] = A.oilAt(o, i, t, j * .07); if (q) m.add('ball', a, b / GL.SE, h + .1 - j * .015, (.15 - j * .03) * s, (.15 - j * .03) * s, (.15 - j * .03) * s, A.OILS[j % 2], { e: .25, g: 1 }); }
+        m.push(x, Y, z + .1, Math.atan2(dy, dx), -Math.atan2(dz, Math.hypot(dx, dy) || .01)); m.add('ball', 0, 0, 0, (.27 + w) * s, (.2 - w) * s, (.2 - w) * s, A.OILS[1], { e: .3, g: 1 }).add('ball', -.03, 0, -.035, (.28 + w) * s, .2 * s, .16 * s, A.OILS[0], { g: 1 }).add('ball', .03, .03, .07, .08, .08, .05, A.OILS[2], { e: .8 }); m.pop();
+      });
+    }
+    // Flekken på bakken etter et treff. Den krymper bort, for figurene her er aldri gjennomsiktige
+    function splat(q, age) {
+      const [a, b, l, T] = A.SPLAT[q.k]; if (age >= T || age < 0) return; const e = Math.max(0, (age / T - .55) / .45), g = ease.pop(age * 1.8) * (1 - e * e) * q.r / U, o = { g: q.k === 'crack' ? 0 : 1, e: q.k === 'oil' || q.k === 'gift' ? .25 : 0 };
+      m.push(q.x, (q.y + .06) / GL.SE, 0); m.add('tube', 0, 0, .008, g * 2, g * 1.8, .016, a, o); if (q.k !== 'crack') m.add('tube', 0, 0, .014, g * 1.5, g * 1.3, .02, b, o).add('ball', -g * .3, -g * .2, .02, g * .4, g * .3, .02, l, o);
+      for (let i = 0; i < 5; i++) { const v = i * 1.257 + q.id, d = g * (.85 + hash(q.id + i) * .45); m.add('ball', cos(v) * d, sin(v) * d, .008, g * .6, g * .5, .025, i % 2 ? a : b, o); } m.pop();
+    }
     function shot(p, theme, t) {
-      const k = Math.min(1, p.gone / p.full), sci = theme === 'scifi', z = p.type === 'stein' ? .5 + sin(k * PI) * 1.4 - k * .4 : .52 - k * .14, y = p.y + .3 * (1 - k), a = Math.atan2((p.ty - p.y) / GL.SE, p.tx - p.x), c = p.type === 'stein' ? cos(k * PI) : 0;
-      m.push(p.x, y / GL.SE, z + .1, a, 0, 0, 1); const S = 1 + (p.lv || 0) * .06;
+      const k = Math.min(1, p.gone / p.full), sci = theme === 'scifi', z = p.type === 'stein' ? .5 + sin(k * PI) * 1.4 - k * .4 : .52 - k * .14, y = p.y + .3 * (1 - k), a = Math.atan2((p.ty - p.y) / GL.SE, p.tx - p.x), c = p.type === 'stein' ? cos(k * PI) : 0, far = Math.min(1, p.full / 2), up = p.type === 'bue' && !sci ? sin(k * PI) * .3 * far : 0, tilt = up ? -cos(k * PI) * .3 * far : 0, len = Math.min(p.gone, p.type === 'snipe' ? 1.5 : .8);
+      m.push(p.x, y / GL.SE, z + up + .1, a, tilt, 0, 1);
+      if (p.type === 'bue' || p.type === 'snipe') { const w = p.type === 'snipe' ? .03 : .018; m.rod([-len, 0, 0], [-.2, 0, 0], w, sci ? (p.type === 'snipe' ? '#ff9ac0' : '#9ffcff') : '#fff6d8', 'cone', { e: .8 }); }
+      else if (p.type === 'stein') for (let i = 1; i < 5; i++) { const b = k - i * .055; if (b > 0) { const q = .17 - i * .03; m.add('dot', -(k - b) * p.full, 0, (sin(b * PI) - sin(k * PI)) * 1.4 + (k - b) * .4, q, q, q, sci ? '#ffb066' : theme === 'orc' ? '#8a857c' : '#d8c8a4', { e: sci ? .8 : .1 }); } }
+      else if (p.type === 'frost' && theme !== 'medieval') for (let i = 1; i < 5; i++) if (p.gone > i * .16) m.add('gem', -i * .16, sin(t * 11 + i * 2) * .05, cos(t * 9 + i) * .04, .08 - i * .012, .08 - i * .012, .12 - i * .018, '#bff0ff', { e: .7, g: 1 }); const S = 1 + (p.lv || 0) * .06;
       if (p.type === 'bue') sci ? m.rod([-.24, 0, 0], [.12, 0, 0], .045 * S, '#5af4ff', 'pill', { e: 1 }) : m.rod([-.24, 0, 0], [.16, 0, 0], .016, WOOD, 'tube').rod([.14, 0, 0], [.27, 0, 0], .04, STEEL, 'cone', M).add('box', -.2, 0, 0, .1, .1, .012, '#e8483a').add('box', -.2, 0, 0, .1, .012, .1, '#e8483a');
       else if (p.type === 'snipe') sci ? m.rod([-.7, 0, 0], [.2, 0, 0], .035, '#ff6da0', 'pill', { e: 1 }).rod([-.4, 0, 0], [.22, 0, 0], .055, '#ffffff', 'pill', { e: 1 }) : theme === 'orc' ? m.add('ball', 0, 0, 0, .11, .1, .1, '#3a3f48', M).rod([-.5, 0, 0], [-.06, 0, 0], .018, '#fff3c9', 'cone', { e: .6 }) : m.rod([-.45, 0, 0], [.25, 0, 0], .024, WOOD, 'tube').rod([.23, 0, 0], [.42, 0, 0], .06, STEEL, 'cone', M);
       else if (p.type === 'stein') sci ? m.add('ball', 0, 0, 0, .28 * S, .28 * S, .28 * S, '#ff9a4a', { e: .9 }).add('ring', 0, 0, 0, .4, .4, .2, '#ffd9a0', { rx: t * 8, e: 1 }) : theme === 'orc' ? m.add('ball', 0, 0, 0, .24 * S, .24 * S, .24 * S, '#33383f', M).add('ball', -.1, 0, -c * .1, .1, .1, .1, '#ffb03a', { e: 1 }) : m.add('rock', 0, 0, 0, .28 * S, .28 * S, .26 * S, '#8b979a', { ry: t * 7 });

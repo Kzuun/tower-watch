@@ -146,9 +146,24 @@
     let glc = $('.tv-gl'), M3 = null, noGL = !root.TowerModels, sharp = 1, pace = 0, paceN = 0;
     function solid() {
       if (store.art !== 'model' || noGL) return false;
-      if (!M3) { try { M3 = root.TowerModels.create(glc); } catch (e) { console.error(e); } if (!M3) { noGL = true; return false; } root.TowerModels.grow = ON.grow; root.TowerModels.juice = ON.juice; M3.onback = () => { resize(); if (demo && !$('.tv-tree') && !menu.hidden) showStart(); }; }
+      if (!M3) { try { M3 = root.TowerModels.create(glc); } catch (e) { console.error(e); } if (!M3) { noGL = true; return false; } root.TowerModels.grow = ON.grow; root.TowerModels.juice = ON.juice; M3.onback = later; }
       return M3.ok;
     }
+    // Android kan tømme ferdige bilder mens appen ligger i bakgrunnen. Alle stillbilder tegnes derfor gjennom ink, som husker
+    // hvordan de ble laget, og redo tegner dem og brettet på nytt når appen kommer fram igjen eller et lerret har mistet innholdet.
+    const inks = new WeakMap(); let redoT = 0, hidAt = document.hidden ? performance.now() : 0;
+    const ink = (q, draw) => { inks.set(q, draw); const c = q.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, q.width, q.height); draw(c); return q; };
+    const pic = type => { const q = document.createElement('canvas'); q.width = q.height = 88; return ink(q, c => figure(c, type)); };
+    function redo() {
+      if (dead) return; A.renew(); shadeKey = foeEl = ''; layer = null; idolT = 0;
+      for (const n in thumbs) if (!thumbs[n].isConnected) delete thumbs[n];
+      for (const q of new Set([...box.querySelectorAll('canvas'), ...Object.values(figs)])) if (inks.has(q)) ink(q, inks.get(q));
+      resize(); if (calm) idol(0);
+    }
+    function later() { clearTimeout(redoT); redoT = setTimeout(redo, 60); }
+    // Kommer 3D-lerretet aldri tilbake av seg selv, lages det på nytt
+    function revive() { if (dead || document.hidden || !M3 || M3.ok) return; M3.free(); const q = glc.cloneNode(); glc.replaceWith(q); glc = q; M3 = null; redo(); }
+    function back() { if (dead || !hidAt) return; const gone = performance.now() - hidAt; hidAt = 0; if (gone < 3000) return; later(); setTimeout(() => { revive(); later(); }, 1500); }
     // T: felles tekst, R: tårnroller, N: navn i temaet som vises nå
     let T, R, N, theme = store.theme;
     const mapName = (th, m) => X.THEMES[th][store.lang].maps[E.MAPS.findIndex(q => q.id === m)];
@@ -202,12 +217,14 @@
       for (const e of game.drain()) {
         const x = e.x * U + U / 2, y = e.y * U + U / 2;
         if (e.e === 'shot') snd(e.type);
-        else if (e.e === 'zap') fx.push({ t: 'z', pts: e.pts.map(p => [p[0] * U + U / 2, p[1] * U + U / 2]), life: .16, max: .16 });
-        else if (e.e === 'pulse') fx.push({ t: 'f', x, y, r: e.r * U, life: .3, max: .3 });
-        else if (e.e === 'boom') { fx.push({ t: 'r', x, y, r: e.r * U, col: e.type === 'gift' ? '#a6e63c' : e.type === 'frost' ? (theme === 'medieval' ? '#17151a' : '#d5f1f5') : '#f1ddb0', life: .3, max: .3 }); if (e.type === 'stein') { puff(x, y, '#a87f4b', 5, 50); snd('boom'); } }
-        else if (e.e === 'kill') { puff(x, y, e.type === 'ravn' ? '#23272f' : game.sunny('freeze') ? '#a9b6b0' : { troll: '#e8efc4', orc: '#93b85a', scifi: '#c8ff5a', medieval: '#8d98a6' }[theme], e.type === 'konge' ? 30 : 6, 55); fx.push({ t: 't', x, y: y - 16, s: '+' + e.g, life: .8, max: .8 }); snd('kill'); if (ON.juice && e.type === 'konge') { slow = calm ? 0 : .7; shake = .45; snd('boom'); for (const [r, l] of [[45, .5], [80, .8], [120, 1.1]]) fx.push({ t: 'r', x, y, r, col: '#ffd23f', life: l, max: l }); for (let i = 0; i < 16; i++) { const a = i * .393, v = 60 + i % 3 * 30; fx.push({ t: 'p', x, y: y - 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6 - 70, col: i % 3 ? '#ffd23f' : '#fff3c9', r: 3.5, life: 1.1, max: 1.1 }); } } }
-        else if (e.e === 'build') { puff(x, y + 8, '#f1ddb0', 8, 45); snd('build'); }
-        else if (e.e === 'sell') snd('build');
+        else if (e.e === 'zap') fx.push({ t: 'z', pts: e.pts.map(p => [p[0] * U + U / 2, p[1] * U + U / 2]), life: .22, max: .22 }), e.pts.slice(1).forEach(p => sparks(p[0] * U + U / 2, p[1] * U + U / 2, Math.random() * 6.3, '#fff3a0', 3, 90));
+        else if (e.e === 'pulse') fx.push({ t: 'f', x, y, r: e.r * U, a: Math.random() * 6.3, life: .42, max: .42 });
+        else if (e.e === 'oil') { for (const p of e.pts) { const X = p[0] * U + U / 2, Y = p[1] * U + U / 2; stain(p[0], p[1], 12, 'oil'); drops(X, Y, [A.OILS[1], A.OILS[2], A.OILS[1], A.OILS[0]], 6, 42, 2.5, 80); } snd('gift'); }
+        else if (e.e === 'land') { if (e.type === 'gift') { stain(e.x, e.y, 9, 'gift'); drops(x, y, ['#a6e63c', '#dcf7a0', '#4f8a1c'], 5, 40, 2.4, 70); } else { sparks(x, y - 6, e.a, theme === 'scifi' ? '#9ffcff' : '#fff6d8', e.type === 'snipe' ? 7 : 3, e.type === 'snipe' ? 170 : 110); if (e.type === 'snipe') fx.push({ t: 'r', x, y: y - 6, r: 13, col: '#fff6d8', life: .2, max: .2 }); } }
+        else if (e.e === 'boom') { fx.push({ t: 'r', x, y, r: e.r * U, col: e.type === 'gift' ? '#a6e63c' : e.type === 'frost' ? (theme === 'medieval' ? '#17151a' : '#d5f1f5') : '#f1ddb0', life: .3, max: .3 }); if (e.type === 'stein') { stain(e.x, e.y, 15, 'crack'); cloud(x, y, SAND[theme], rich() ? 6 : 3, 9); drops(x, y, theme === 'scifi' ? ['#ff9a4a', '#ffd9a0'] : ['#8b979a', '#5d6d70', '#a87f4b'], 6, 60, 3, 120); snd('boom'); } else if (e.type === 'frost') { stain(e.x, e.y, 12, theme === 'medieval' ? 'tar' : 'frost'); drops(x, y, theme === 'medieval' ? ['#17151a', '#59555f'] : ['#dffaff', '#9fe6f7', '#fff'], 6, 50, 2.6, 80); } }
+        else if (e.e === 'kill') { puff(x, y, e.type === 'ravn' ? '#23272f' : game.sunny('freeze') ? '#a9b6b0' : { troll: '#e8efc4', orc: '#93b85a', scifi: '#c8ff5a', medieval: '#8d98a6' }[theme], e.type === 'konge' ? 30 : 4, 55); if (rich() && e.type !== 'ravn') cloud(x, y + 6, SAND[theme], 3, 6); fx.push({ t: 't', x, y: y - 16, s: '+' + e.g, life: .8, max: .8 }); snd('kill'); if (ON.juice && e.type === 'konge') { slow = calm ? 0 : .7; shake = .45; snd('boom'); for (const [r, l] of [[45, .5], [80, .8], [120, 1.1]]) fx.push({ t: 'r', x, y, r, col: '#ffd23f', life: l, max: l }); for (let i = 0; i < 16; i++) { const a = i * .393, v = 60 + i % 3 * 30; fx.push({ t: 'p', x, y: y - 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6 - 70, col: i % 3 ? '#ffd23f' : '#fff3c9', r: 3.5, life: 1.1, max: 1.1 }); } } }
+        else if (e.e === 'build') { const q = game.towerAt(e.x, e.y), more = q && feel.has(q.id); if (q) rise(q.id); cloud(x, y + 9, SAND[theme], 7, 8); if (more) for (let i = 0; i < 9; i++) { const l = .5 + Math.random() * .4; fx.push({ t: 'u', x: x + (Math.random() - .5) * 34, y: y + 10 - Math.random() * 14, vy: -46 - Math.random() * 30, col: i % 3 ? '#ffd23f' : '#fff8dc', r: 2.6, life: l, max: l }); } snd('build'); }
+        else if (e.e === 'sell') { cloud(x, y, SAND[theme], 8, 9); drops(x, y, ['#ffd23f', '#d9971b'], 6, 45, 2.6, 110); snd('build'); }
         else if (e.e === 'leak') { shake = .3; snd('leak'); }
         else if (e.e === 'sun') { snd('sun'); toast(skill('sun')[2]); }
         else if (e.e === 'boss') { toast(T.boss(N.f.konge[0])); if (ON.juice) shake = .3; }
@@ -243,10 +260,34 @@
         else if ((e.e === 'win' || e.e === 'lose') && !demo) finish(e.e === 'win');
       }
     }
+    // Det som gjør at tårnene føles levende: feel har klokkeslettet for bygging, om gryta heller (tip) og retningen de ser i tegneserien.
+    let feel = new Map(), splats = [], steps = new Map();
+    const rich = () => store.fx !== 'simple' && !tired && !calm;
+    const rise = id => { const q = feel.get(id) || {}; feel.set(id, { ...q, at: beat, full: q.aim == null }); };
+    function sense(dt) {
+      const s = game.s, now = s.time, on = new Set(); for (const t of s.towers) {
+        const q = feel.get(t.id) || {}; feel.set(t.id, q); on.add(t.id); const since = now - t.last, k = q.at == null || calm ? 9 : beat - q.at;
+        q.pop = k > .8 ? 1 : q.full ? A.ease.pop(k) : 1 + .2 * Math.exp(-k * 6) * Math.sin(k * 20);
+        q.tip = (q.tip || 0) + ((since < .3 ? 1 : 0) - (q.tip || 0)) * Math.min(1, dt * 5);
+        const d = q.aim == null ? 0 : Math.atan2(Math.sin(t.aim - q.aim), Math.cos(t.aim - q.aim)); q.aim = q.aim == null ? t.aim : q.aim + d * Math.min(1, dt * 18);
+      }
+      for (const id of feel.keys()) if (!on.has(id)) feel.delete(id);
+      splats = splats.filter(q => now >= q.at && now - q.at < A.SPLAT[q.k][3]);
+      // Tunge fiender virvler opp støv for hvert steg
+      if (rich()) for (const f of s.foes) if ((f.type === 'konge' || f.type === 'berg') && f.y > -.4 && f.v > 0) { const n = Math.floor((f.d * (f.type === 'konge' ? 4.4 : 5.3) + f.id) / Math.PI), was = steps.get(f.id); steps.set(f.id, n); if (was != null && was !== n) cloud(f.x * U + U / 2, f.y * U + U / 2 + 12, SAND[theme], f.type === 'konge' ? 3 : 1, f.type === 'konge' ? 7 : 5); }
+      if (steps.size > 60) steps.clear();
+    }
+    const SAND = { troll: '#e3cd9b', orc: '#dba86c', scifi: '#b79ae0', medieval: '#e6edf2' };
+    // Støv og røyk som brer seg ut og blir borte
+    const cloud = (x, y, col, n, r) => { if (fx.length < 220) for (let i = 0; i < n; i++) { const a = i / n * 6.3 + Math.random(), l = .45 + Math.random() * .3; fx.push({ t: 'c', x, y, vx: Math.cos(a) * r * 3.2, vy: Math.sin(a) * r * 1.4 - 8, r: r * (.7 + Math.random() * .5), col, life: l, max: l }); } };
+    // Dråper og biter som spretter opp og faller ned på bakken igjen
+    const drops = (x, y, cols, n, sp, r = 2.6, up = 95) => { if (!rich()) n = Math.ceil(n / 2); if (fx.length < 220) for (let i = 0; i < n; i++) { const a = i / n * 6.3 + Math.random() * .7, v = sp * (.5 + Math.random() * .7), l = .55 + Math.random() * .25; fx.push({ t: 'd', x, y, z: 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6, vz: up * (.6 + Math.random() * .7), r: r * (.6 + Math.random() * .7), col: cols[i % cols.length], life: l, max: l }); } };
+    const sparks = (x, y, a, col, n, sp = 120) => { if (fx.length < 220) for (let i = 0; i < n; i++) { const b = a + Math.PI + (Math.random() - .5) * 2.2, v = sp * (.5 + Math.random()); fx.push({ t: 'k', x, y, vx: Math.cos(b) * v, vy: Math.sin(b) * v, col, life: .2, max: .2 }); } };
+    const stain = (x, y, r, k) => { splats.push({ x, y, r, k, id: splats.length + Math.floor(game.s.time * 60) % 97, at: game.s.time }); if (splats.length > 28) splats.shift(); };
     let beat = 0; // egen klokke for vær og vind, så de går også når spillet står på pause
     function draw(dt) {
       if (!stage.clientWidth || !stage.clientHeight) return; // skjult, for eksempel i en fane i en app
-      const s = game.s, z = scale * dpr, now = s.time, live = lively(); beat += dt; if (!solid() && swayT !== live) paint();
+      const s = game.s, z = scale * dpr, now = s.time, live = lively(); beat += dt; sense(dt); if (!solid() && swayT !== live) paint();
       ctx.setTransform(1, 0, 0, 1, 0, 0); if (!layer && !solid()) paint(); // 3D falt ut underveis
       const on = solid() && !layer; if (layer) ctx.drawImage(layer, 0, 0); else ctx.clearRect(0, 0, cv.width, cv.height);
       const j = shake > 0 && !calm ? Math.sin(shake * 90) * 3 * shake / .3 : 0; shake = Math.max(0, shake - dt);
@@ -257,20 +298,21 @@
       const t = sel && s.towers.find(t => t.id === sel); if (t) ring(t.x, t.y, game.stats(t).range, true);
       if (on) {
         const r = glc.width / stage.clientWidth, px = U * scale * r, gh = picked && ghost && { type: picked, x: ghost.x, y: ghost.y, ok: game.canBuild(ghost.x, ghost.y), lv: game.startLv(picked) };
-        M3.draw(game, theme, dt, [px, (ox + j) * r + px / 2, oy * r + px / 2], gh, rankOf(s.build, s.cls));
+        M3.draw(game, theme, dt, [px, (ox + j) * r + px / 2, oy * r + px / 2], gh, rankOf(s.build, s.cls), feel, splats);
               }
       if (s.hero && s.hero.dig) { const [x, y] = s.hero.dig; ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x * U - 18, y * U - 18, 36, 36, 8); ctx.stroke(); }
       if (arm && ghost) { const q = E.POWERS[game.kit[arm]]; ring(ghost.fx, ghost.fy, q.r || .6, q.aim !== 'road' || !!game.roadNear(ghost.fx, ghost.fy)); }
       const seenFoe = foeId && s.foes.find(f => f.id === foeId); if (seenFoe) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(seenFoe.x * U, seenFoe.y * U + 9, 18, 8, 0, 0, 6.29); ctx.stroke(); }
       const hero = s.hero && !s.hero.back && s.hero, most = game.heroHp(), rk = rankOf(s.build, s.cls);
       if (on) { if (hero) A.life(ctx, hero, most, hero.x * U, hero.y * U - 42); for (const u of s.units) A.life(ctx, u, u.max || game.menHp(), u.x * U, u.y * U - 28); }
+      if (!on) for (const q of splats) A.splat(ctx, q, now - q.at);
       for (const q of s.traps) A.trap(ctx, q, now, theme);
-      const list = on ? [] : s.towers.map(t => [t.y + .2, () => A.tower(ctx, t.type, t.x * U, t.y * U, { theme, lv: t.lv, spec: t.spec, aim: t.aim, since: now - t.last, time: now })]);
+      const list = on ? [] : s.towers.map(t => [t.y + .2, () => A.tower(ctx, t.type, t.x * U, t.y * U, { theme, lv: t.lv, spec: t.spec, aim: feel.get(t.id).aim, tip: feel.get(t.id).tip, pop: feel.get(t.id).pop, since: now - t.last, time: now + t.id })]);
       if (!on) for (const f of s.foes) if (f.y > -.5) list.push([f.y + (E.FOES[f.type].air ? 20 : 0), () => A.foe(ctx, f, now, game.sunny('freeze'), theme, true)]);
       if (!on) { if (swayT) for (const q of A.treesOf(field())) list.push([q[1] + .3, () => A.sway(ctx, q, theme, beat)]); fallen(now, list); }
       if (!on) { if (hero) list.push([hero.y + .1, () => A.hero(ctx, hero.up ? { ...hero, y: hero.y - hero.up } : hero, now, theme, most, rk.L, rk.way, rk.cls)]); for (const u of s.units) list.push([u.y, () => u.bone ? A.helper(ctx, u, now, theme) : u.wall ? A.wall(ctx, u, now, theme) : A.soldier(ctx, u, now, theme)]); for (const g of s.guns) list.push([g.y, () => A.gun(ctx, g, now, theme)]); for (const q of s.rolls) list.push([q.y + .2, () => A.boulder(ctx, q, now, theme)]); }
       list.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
-      if (!on) for (const p of s.shots) A.shot(ctx, p, now, theme);
+      if (!on) { for (const p of s.shots) A.shot(ctx, p, now, theme); for (const o of s.oil) A.oil(ctx, o, now); }
       for (const b of s.bombs) A.falling(ctx, b, 1 - Math.max(0, b.t - now) / E.POWERS.hit.fall, b.k === 'fire' ? 'fire' : theme);
       for (const q of s.towers) if (q.hotT > now) A.flame(ctx, q.x * U, q.y * U + 14, .5 + .1 * Math.sin(now * 9), now, theme === 'scifi' ? ['#1f9fc4', '#5af4ff', '#eaffff'] : undefined);
       for (const f of s.foes) if (f.y > -.5) A.signs(ctx, f, now, theme, on ? M3.lift(f) * U + 4 : undefined);
@@ -284,12 +326,18 @@
       ctx.restore();
       for (const p of fx) {
         p.life -= dt; const q = Math.max(0, p.life / p.max); ctx.globalAlpha = q;
-        if (p.t === 'p') { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; A.ell(ctx, p.col, p.x, p.y, p.r, p.r); }
-        else if (p.t === 'f') { ctx.globalAlpha = q * .5; A.ell(ctx, '#ff7a1f', p.x, p.y, p.r * (1.05 - q * .6), p.r * (1.05 - q * .6)); ctx.globalAlpha = q * .5; A.ell(ctx, '#ffd23f', p.x, p.y, p.r * (.75 - q * .5), p.r * (.75 - q * .5)); }
-        else if (p.t === 'r') { ctx.strokeStyle = p.col; ctx.lineWidth = 5 * q; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1.1 - q * .7), 0, 6.29); ctx.stroke(); }
+        if (p.t === 'p') { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; const r = p.r * (.35 + .65 * q); A.ell(ctx, p.col, p.x, p.y, r, r); }
+        else if (p.t === 'c') { const f = Math.exp(-dt * 4); p.vx *= f; p.vy *= f; p.x += p.vx * dt; p.y += p.vy * dt; ctx.globalAlpha = q * .55; const r = p.r * (1.5 - q * .9); A.ell(ctx, p.col, p.x, p.y, r, r * .8); }
+        else if (p.t === 'd') { if (p.z > 0) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= 420 * dt; } else p.z = 0; ctx.globalAlpha = Math.min(1, q * 2.5); p.z > 0 ? A.ell(ctx, p.col, p.x, p.y - p.z, p.r, p.r * (1 + Math.min(.6, Math.abs(p.vz) / 200))) : A.ell(ctx, p.col, p.x, p.y, p.r * 1.5, p.r * .6); }
+        else if (p.t === 'k') { p.x += p.vx * dt; p.y += p.vy * dt; A.line(ctx, p.col, 2 * q + .6, [[p.x, p.y], [p.x - p.vx * .05 * q, p.y - p.vy * .05 * q]]); }
+        else if (p.t === 'u') { p.y += p.vy * dt; const r = p.r * q; A.line(ctx, p.col, 1.6, [[p.x - r, p.y], [p.x + r, p.y]]); A.line(ctx, p.col, 1.6, [[p.x, p.y - r * 1.6], [p.x, p.y + r * 1.6]]); }
+        else if (p.t === 'f') { // ildringen: flammer som løper utover og legger seg
+          const e = 1 - q * q * q, R = p.r * (.25 + e * .75), n = rich() && fx.length < 90 ? 10 : 5; ctx.globalAlpha = q * .4; A.ell(ctx, '#ff7a1f', p.x, p.y, R, R * .92); ctx.globalAlpha = q * .35; A.ell(ctx, '#ffd23f', p.x, p.y, R * .7, R * .64);
+          ctx.globalAlpha = Math.min(1, q * 1.6); for (let i = 0; i < n; i++) { const a = p.a + i / n * 6.283; A.flame(ctx, p.x + Math.cos(a) * R * .9, p.y + Math.sin(a) * R * .83 + 4, .3 + .45 * q, beat + i, theme === 'scifi' ? ['#ff3d7a', '#ff9a4a', '#fff0b0'] : undefined); } }
+        else if (p.t === 'r') { ctx.strokeStyle = p.col; ctx.lineWidth = 5 * q; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1.08 - q * q * q * .75), 0, 6.29); ctx.stroke(); }
         else if (p.t === 'b') { const a = 1 - q, k = Math.min(1, a * 1.8); A.line(ctx, p.col, p.w * q + 1, [[p.x + (p.x2 - p.x) * Math.max(0, k - .45), p.y + (p.y2 - p.y) * Math.max(0, k - .45)], [p.x + (p.x2 - p.x) * k, p.y + (p.y2 - p.y) * k]]); }
-        else if (p.t === 's') { ctx.strokeStyle = p.col || '#fff'; ctx.lineWidth = 3 * q + 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r || 13, p.a, p.a + 2.2); ctx.stroke(); }
-        else if (p.t === 't') { ctx.font = '700 14px "Alegreya Sans",sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#4a2a00'; ctx.strokeText(p.s, p.x, p.y - 18 * (1 - q)); ctx.fillStyle = '#ffd23f'; ctx.fillText(p.s, p.x, p.y - 18 * (1 - q)); }
+        else if (p.t === 's') { ctx.strokeStyle = p.col || '#fff'; ctx.lineCap = 'round'; const a = p.a + (1 - q * q) * 1.9; for (let i = 0; i < 3; i++) { ctx.lineWidth = (3.4 - i) * q + .8; ctx.beginPath(); ctx.arc(p.x, p.y, (p.r || 13) - i * 1.6, a - 1.7 * q + i * .22, a + .5 - i * .12); ctx.stroke(); } }
+        else if (p.t === 't') { const g = A.ease.pop((p.max - p.life) * 2.4); ctx.globalAlpha = Math.min(1, q * 2.2); ctx.font = `700 ${(14 * Math.max(.1, g)).toFixed(1)}px "Alegreya Sans",sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#4a2a00'; ctx.strokeText(p.s, p.x, p.y - 20 * (1 - q * q)); ctx.fillStyle = '#ffd23f'; ctx.fillText(p.s, p.x, p.y - 20 * (1 - q * q)); }
         else { const w = []; p.pts.forEach((a, i) => { if (i) { const b = p.pts[i - 1]; for (const m of [.33, .66]) w.push([b[0] + (a[0] - b[0]) * m + (Math.random() - .5) * 12, b[1] + (a[1] - b[1]) * m + (Math.random() - .5) * 12]); } w.push(a); }); A.line(ctx, '#ffdf4d', 5, w); A.line(ctx, '#fffef0', 2, w); }
       }
       ctx.globalAlpha = 1; fx = fx.filter(p => p.life > 0);
@@ -343,7 +391,7 @@
       const own = id => demo ? !E.TECH[id] || P.tech[id] > 0 : game.owned(id), all = Object.keys(E.TOWERS), shut = all.filter(id => !own(id));
       box.classList.toggle('slim', all.length - shut.length < 6); box.style.setProperty('--n', all.length - shut.length);
       shop.innerHTML = Object.entries(E.TOWERS).map(([id, d], i) => `<button type="button" data-t="${id}" aria-pressed="false" title="${N.t[id]} (${i + 1})"><canvas width="88" height="88"></canvas><span>${N.t[id]}</span><b></b></button>`).filter((q, i) => own(all[i])).join('') + (shut.length ? `<button type="button" class="more" data-a="locked" aria-label="${T.lockedAdd(shut.map(id => N.t[id]).join(', '))}">${ICON.lock}<em>+${shut.length}</em></button>` : '');
-      shop.querySelectorAll('[data-t]').forEach(b => { const c = b.querySelector('canvas').getContext('2d'); figure(c, b.dataset.t); });
+      shop.querySelectorAll('[data-t]').forEach(b => { ink(b.querySelector('canvas'), c => figure(c, b.dataset.t)); });
       hudKey = '';
     }
     function waveText() { const m = {}; for (const [t, n] of game.nextWave()) m[t] = (m[t] || 0) + n; return Object.entries(m).map(([t, n]) => t === 'konge' && n === 1 ? N.f[t][0] : `${n} ${N.f[t][n > 1 ? 1 : 0]}`).join(', '); }
@@ -351,7 +399,7 @@
       const s = game.s, t = sel && s.towers.find(t => t.id === sel);
       const kk = [s.over, s.lives, s.gold, s.wave, s.sun, s.sunT > 0, s.busy, s.queue.length > 0, !s.foes.length, picked, sel, t && t.lv, t && t.mode, theme, store.lang, speed, demo, hold, arm, foeId, Math.ceil(s.cd.men), Math.ceil(s.cd.hit), Math.ceil(s.cd.ult), s.hero && !s.hero.back, s.cls, s.cards.length].join();
       if (kk === hudKey && !force) return; hudKey = kk;
-      dressKit(); k('lives').textContent = s.lives; k('gold').textContent = s.gold; k('wave').textContent = s.endless ? s.wave : `${s.wave}/${game.last}`;
+      dressKit(); if (!demo && !calm && s.lives < +k('lives').textContent && k('lives').animate) k('lives').parentNode.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3) rotate(-4deg)' }, { transform: 'scale(.94) rotate(3deg)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' }); k('lives').textContent = s.lives; k('gold').textContent = s.gold; k('wave').textContent = s.endless ? s.wave : `${s.wave}/${game.last}`;
       $('[data-a=speed]').textContent = speed + '×';
       shop.querySelectorAll('[data-t]').forEach(b => { const id = b.dataset.t, un = game.unlocked(id), c = game.price(id); b.disabled = !un || s.gold < c && picked !== id; b.classList.toggle('shut', !un); b.lastChild.innerHTML = un ? c : ICON.lock; b.setAttribute('aria-label', un ? `${N.t[id]}, ${T.gold_(c)}` : `${N.t[id]}: ${T.tech}`); b.setAttribute('aria-pressed', picked === b.dataset.t); });
       sol.firstChild.style.height = s.sun / game.sunNeed * 100 + '%'; const full = s.sun >= game.sunNeed; if (full && !sol.classList.contains('full')) toast(T.isReady(skill('sun')[0])); sol.classList.toggle('full', full); sol.classList.toggle('off', full && !s.foes.length);
@@ -379,8 +427,8 @@
       const sig = [f.id, theme, store.lang, store.art].join(); if (sig !== foeEl) {
         foeEl = sig; const n = N.f[f.type][0], boss = f.type === 'konge' && ON.bosses && (E.MOOD[game.s.map] || {}).boss, q = T.foe[f.type];
         peek.innerHTML = `<div><canvas width="132" height="132"></canvas><span><strong>${n[0].toUpperCase() + n.slice(1)}</strong><p class="tv-hp"><i></i><b></b></p><em></em></span></div><p>${boss ? T.bossDo[boss] : q[0]}</p>${WEAK[f.type] ? `<div role="img" aria-label="${q[1](N)}"><strong>${T.good}</strong>${WEAK[f.type].map(w => N.t[w] ? `<s data-f="${w}"></s>` : `<svg viewBox="0 0 24 24">${GLYPH[w === 'men' ? 'crew2' : 'fall']}</svg>`).join('')}</div>` : ''}`;
-        face(peek.querySelector('canvas').getContext('2d'), f.type);
-        peek.querySelectorAll('s').forEach(q => { const c = document.createElement('canvas'); c.width = c.height = 88; figure(c.getContext('2d'), q.dataset.f); q.replaceWith(c); });
+        { const kind = f.type; ink(peek.querySelector('canvas'), c => face(c, kind)); }
+        peek.querySelectorAll('s').forEach(q => q.replaceWith(pic(q.dataset.f)));
       }
       const few = n => n < 1e4 ? Math.ceil(n) : n < 1e7 ? Math.ceil(n / 1e3) + 'k' : Math.ceil(n / 1e6) + 'M', hp = `${few(f.hp)}/${few(f.max)}`, b = peek.querySelector('b'), e = peek.querySelector('em'), more = f.sh > 0 ? T.shield_(f.sh) : f.armor >= 1 ? `${T.armor} ${Math.round(f.armor)}` : '';
       if (b.textContent !== hp) { b.textContent = hp; b.previousSibling.style.width = f.hp / f.max * 100 + '%'; } if (e.textContent !== more) e.textContent = more;
@@ -407,7 +455,7 @@
       else if (a === 'sell') { game.sell(sel); sel = null; }
       else if (a === 'mode') { const t = s.towers.find(t => t.id === sel), m = Object.keys(T.modes); game.setMode(sel, m[(m.indexOf(t.mode) + 1) % 3]); }
       else if (a === 'level') { chal.clear(); store.level = b.dataset.m; keep(); showStart(); const q = $(`[data-m=${b.dataset.m}]`); if (q) q.focus({ preventScroll: true }); }
-      else if (a === 'map') { const m = b.dataset.m, run = () => start(m, P.done.includes(pk(m)) ? [...chal] : []), g = store.game; if (g && (g.wave || g.towers.length)) ask(T.askNewT, T.askNew(mapName(theme, g.map) + (g.round === 2 ? T.inRound : ''), g.wave), T.askNewYes, run, showStart); else run(); }
+      else if (a === 'map') { const m = b.dataset.m, run = () => start(m, P.done.includes(pk(m)) ? [...chal] : []), g = store.game; if (g && (g.wave || g.towers.length) && g.map === m && (g.round || 1) === round()) ask(T.askAgainT, T.askAgain, T.askAgainYes, run, showStart); else if (g && (g.wave || g.towers.length)) ask(T.askNewT, T.askNew(mapName(theme, g.map) + (g.round === 2 ? T.inRound : ''), g.wave), T.askNewYes, run, showStart); else run(); }
       else if (a === 'yes' || a === 'no') { const q = asked; asked = null; if (q) q[a](); return hud(); }
       else if (a === 'round') { store.round = +b.dataset.v; store.level = null; chal.clear(); keep(); showStart(true); const q = $(`[data-a=round][data-v="${b.dataset.v}"]`); if (q) q.focus({ preventScroll: true }); }
       else if (a === 'install') opt.install.go();
@@ -454,7 +502,7 @@
       const s = game.s; sel = arm = picked = ghost = null; hud(); save();
       open(`<h2>${T.cardsTitle}</h2><p>${T.cardsText}</p><div class="tv-cards">${s.offer.map((c, i) => { const tower = c.startsWith('t_') && c.slice(2), q = tower ? T.cardT(N.t[tower], tower === 'horn') : T.cards[c], hard = E.RISKS.includes(c), say = c === 'life' && s.ch.includes('life') ? '+1' + q[1].slice(2) : typeof q[1] === 'function' ? q[1](c === 'gold' ? s.wave : { ...N, hero: hname(s.cls, 1) }) : q[1];
         return `<button type="button" data-a="card" data-i="${i}" class="${hard ? 'hard' : ''}">${tower ? `<s data-f="${tower}"></s>` : `<svg viewBox="0 0 24 24">${GLYPH[CARD[c]]}</svg>`}<span><strong>${q[0]}</strong>${say}${hard ? `<b>${T.risky}: ${T.xpUp(E.RISK_XP * 100)}</b>` : ''}</span></button>`; }).join('')}</div>`);
-      menu.querySelectorAll('[data-f]').forEach(q => { const c = document.createElement('canvas'); c.width = c.height = 88; figure(c.getContext('2d'), q.dataset.f); q.replaceWith(c); });
+      menu.querySelectorAll('[data-f]').forEach(q => q.replaceWith(pic(q.dataset.f)));
     }
     // Et slag i bakgrunnen, bak startskjermen og innstillingene
     function backdrop() {
@@ -473,8 +521,13 @@
     const STEP = 92, MH = 150, trip = i => [76 + i * STEP, 84 + Math.sin(i * 1.150 + .6) * 34], tripW = STEP * (E.MAPS.length - 1) + 160;
     const TINTS = { morning: 'rgba(255,190,110,.26)', dusk: 'rgba(170,60,70,.34)', night: 'rgba(12,18,60,.56)', fog: 'rgba(226,234,238,.42)', rain: 'rgba(34,58,92,.3)', storm: 'rgba(18,28,58,.5)' };
     function atlas() {
-      const n = theme + 'trip', d = Math.min(2, root.devicePixelRatio || 1, 8000 / tripW); if (thumbs[n]) return thumbs[n]; const q = thumbs[n] = document.createElement('canvas'), L = A.LAND[theme], rnd = i => { const s = Math.sin(i * 127.1 + 3.7) * 43758.5; return s - Math.floor(s); };
-      q.width = tripW * d; q.height = MH * d; q.style.width = tripW + 'px'; const c = q.getContext('2d'); c.scale(d, d); c.fillStyle = L.g[0]; c.fillRect(0, 0, tripW, MH); for (let i = 0; i < tripW / 22; i++) A.ell(c, L.g[1 + i % 2], rnd(i) * tripW, rnd(i + 200) * MH, 24 + rnd(i + 7) * 40, 8 + rnd(i + 3) * 14);
+      const n = theme + 'trip', d = Math.min(2, root.devicePixelRatio || 1, 8000 / tripW); if (thumbs[n]) return thumbs[n]; const q = thumbs[n] = document.createElement('canvas'), th = theme;
+      q.width = tripW * d; q.height = MH * d; q.style.width = tripW + 'px'; q.getContext('2d', { willReadFrequently: true }); // holder kartet i vanlig minne, utenfor skjermkortet
+      return ink(q, c => { c.scale(d, d); country(c, th); });
+    }
+    function country(c, theme) {
+      const L = A.LAND[theme], rnd = i => { const s = Math.sin(i * 127.1 + 3.7) * 43758.5; return s - Math.floor(s); };
+      c.fillStyle = L.g[0]; c.fillRect(0, 0, tripW, MH); for (let i = 0; i < tripW / 22; i++) A.ell(c, L.g[1 + i % 2], rnd(i) * tripW, rnd(i + 200) * MH, 24 + rnd(i + 7) * 40, 8 + rnd(i + 3) * 14);
       E.MAPS.forEach((m, i) => { if (!m.grid.some(r => r.includes('W'))) return; const [x, y] = trip(i), top = y > 82, Y = top ? 16 : MH - 12; A.ell(c, L.shore, x + 20, Y, 46, 22); A.ell(c, L.water, x + 20, Y, 41, 18); });
       const road = () => { c.beginPath(); for (let i = -0.6; i <= E.MAPS.length - 1; i += .1) { const [x, y] = trip(i); i < -.5 ? c.moveTo(x, y) : c.lineTo(x, y); } }; c.lineJoin = c.lineCap = 'round'; for (const [col, w, dy] of [[L.path[0], 21, 2], [L.path[1], 18, 0], [L.path[2], 14, -1]]) { c.save(); c.translate(0, dy); road(); c.strokeStyle = col; c.lineWidth = w; c.stroke(); c.restore(); }
       const far = (x, y) => { let k = 99; for (let i = -.6; i < E.MAPS.length; i += .1) { const p = trip(i); k = Math.min(k, Math.hypot((p[0] - x) * .8, p[1] - y)); } return k; };
@@ -483,7 +536,6 @@
       if (ON.moods) E.MAPS.forEach((m, i) => { const k = A.SKY[m.id], t = TINTS[k]; if (!t) return; const x = trip(i)[0], g = c.createLinearGradient(x - STEP * .75, 0, x + STEP * .75, 0), no = t.replace(/[\d.]+\)$/, '0)'); g.addColorStop(0, no); g.addColorStop(.35, t); g.addColorStop(.65, t); g.addColorStop(1, no); c.fillStyle = g; c.fillRect(x - STEP * .75, 0, STEP * 1.500, MH);
         if (k === 'rain' || k === 'storm') { c.save(); c.beginPath(); c.rect(x - 44, 0, 88, MH); c.clip(); c.translate(x - 45, 0); A.weather(c, k, theme, 1.5, 90, MH); c.restore(); }
         if (k === 'night') { A.ell(c, '#fff3c9', x + 34, 18, 8, 8); A.ell(c, '#2a3560', x + 38, 16, 7, 7); for (let j = 0; j < 7; j++) A.ell(c, '#fff', x - 40 + rnd(i * 9 + j) * 80, 5 + rnd(i + j * 5) * 24, 1, 1); } });
-      return q;
     }
     function showStart(fresh) {
       const g = store.game, old = menu.querySelector('.tv-maps') ? menu.firstChild.scrollTop : 0, was = !fresh && $('.tv-maps') ? $('.tv-maps').scrollLeft : null, rd = round(); backdrop();
@@ -497,15 +549,15 @@
         ${g ? btn('cont', T.cont(mapName(theme, g.map), g.wave) + (g.round === 2 ? T.inRound : ''), 'go') : ''}
         <div class="tv-row"><button type="button" data-a="tech" class="${canBuy() ? 'can' : ''}">${T.tech} <span class="tv-gems">${ICON.xp}${P.gems} XP</span></button><button type="button" data-a="map" data-m="${L.id}" class="${g ? '' : 'go'}">${T.playLv(lv + 1)}</button></div>
         ${opt.onExit ? btn('exit', T.exit) : ''}</div>`, false); menu.firstChild.classList.add('tv-home');
-      $('.tv-trip s').replaceWith(atlas()); menu.querySelectorAll('.tv-good s').forEach(q => { const c = document.createElement('canvas'); c.width = c.height = 88; figure(c.getContext('2d'), q.dataset.f); q.replaceWith(c); }); face($('.tv-me').getContext('2d'), 'hero'); if ($('.tv-chip')) face($('.tv-chip canvas').getContext('2d'), 'hero');
+      $('.tv-trip s').replaceWith(atlas()); menu.querySelectorAll('.tv-good s').forEach(q => q.replaceWith(pic(q.dataset.f))); ink($('.tv-me'), c => face(c, 'hero')); if ($('.tv-chip')) ink($('.tv-chip canvas'), c => face(c, 'hero'));
       const row = $('.tv-maps'), goal = hx - row.clientWidth / 2; row.scrollLeft = was == null ? goal : was; if (was != null) row.scrollTo({ left: goal, behavior: calm ? 'auto' : 'smooth' });
       row.addEventListener('wheel', e => { if (!e.deltaX) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-      menu.querySelectorAll('.tv-themes canvas').forEach((q, i) => {
-        const c = q.getContext('2d'), th = IDS[i], L = A.LAND[th]; c.scale(2.3, 2.3); c.fillStyle = L.g[0]; c.fillRect(0, 0, 110, 80); A.ell(c, L.g[1], 30, 20, 40, 14); L.tree(c, 11, 22, .8, 0); L.tree(c, 94, 20, .8, 1);
+      menu.querySelectorAll('.tv-themes canvas').forEach((q, i) => ink(q, c => {
+        const th = IDS[i], L = A.LAND[th]; c.scale(2.3, 2.3); c.fillStyle = L.g[0]; c.fillRect(0, 0, 110, 80); A.ell(c, L.g[1], 30, 20, 40, 14); L.tree(c, 11, 22, .8, 0); L.tree(c, 94, 20, .8, 1);
         c.fillStyle = L.path[1]; c.fillRect(0, 47, 110, 25); c.fillStyle = L.path[2]; c.fillRect(0, 49, 110, 20);
         if (solid()) { M3.portrait(c, -6, -6, 78, th); M3.icon(c, 58, 14, 50, th, 'snipe'); return; }
         A.foe(c, { type: 'konge', x: .8, y: 1.05, dx: 1, hp: 1, max: 1, id: 0, v: 0 }, 0, false, th); A.tower(c, 'snipe', 80, 50, { theme: th, aim: Math.PI + .2, lv: 0 });
-      });
+      }));
       menu.firstChild.scrollTop = old; $('.tv-r').scrollTop = 999; resize(); if (calm) draw(0);
     }
     // ---------- oppgraderingstreet ----------
@@ -548,7 +600,7 @@
         ${ON.heroes ? `<div class="tv-kit" data-kit="${me}">${[...(ON.kits ? ['sun', 'men', 'hit'].map(q => [KIT[E.KITS[me][q]], ...skill(q, me)]) : []), [ULT[me], ...L5.ult]].map(q => `<div class="tv-own">${svg(q[0])}<p><b>${q[1]}</b> ${q[2]}</p></div>`).join('')}</div>` : ''}
         <div class="tv-skills">${Object.keys(E.PATH.stats).map(k => `<button type="button" data-a="skill" data-k="${k}" aria-pressed="${spotH === k}">${svg(SKILL[k])}<span>${T.stats[k][0]}<b>${h[k]}/${E.PATH.each}</b></span></button>`).join('')}</div>
         <div class="tv-perks" role="group" aria-label="${T.perks}"><span></span>${['w', 'g', 'c'].map(w => `<strong style="color:${A.colours(w, theme)[2]}">${L5.ways[w]}</strong>`).join('')}${[0, 1, 2, 3, 4].map(i => `<span class="${i < open ? 'on' : ''}">${(i + 1) * E.PATH.talent}</span>${['w', 'g', 'c'].map(w => `<button type="button" data-a="perk" data-w="${w}" data-i="${i}" style="--c:${A.colours(w, theme)[0]}" aria-label="${L5.talents[w][i][0]}" aria-pressed="${!stat && spotH[0] === w && spotH[1] === i}" class="${h.t[i] === w ? 'got' : i === h.t.length && i < open ? 'free' : 'shut'}">${svg(PERKS[me][w][i])}</button>`).join('')}`).join('')}</div>`;
-      box2.querySelectorAll('.tv-five canvas').forEach((c, i) => face(c.getContext('2d'), 'hero', HEROES[i]));
+      box2.querySelectorAll('.tv-five canvas').forEach((q, i) => ink(q, c => face(c, 'hero', HEROES[i])));
       box2.scrollTop = glowH === 1 ? 0 : top; const next = refocus && !stat && box2.querySelector('.free'); if (next) box2.scrollTop = next.offsetTop - box2.clientHeight / 2; // vis figuren ved nytt nivå, eller talentet som venter
       const q = stat ? T.stats[spotH] : L5.talents[spotH[0]][spotH[1]], i = spotH[1], full = stat && h[spotH] >= E.PATH.each, got = !stat && h.t[i] === spotH[0], free = !shut && !stat && i === h.t.length && i < open;
       const wait = h.t.length < open ? T.pickTalent : '', rule = shut ? T.heroShut(E.HEROES[me].open) : stat ? wait || T.heroRule : got || free ? T.talentRule : h.t[i] ? T.taken : T.needPts((i + 1) * E.PATH.talent);
@@ -626,7 +678,7 @@
         ${Object.keys(vis).map(id => { const n = E.TECH[id], h = rank(id), can = E.techOpen(P.tech, id), c = E.techCost(P.tech, id), head = `style="${at(...spot(id))};--c:${TINT[n.g]}" type="button" data-a="node" data-n="${id}"`;
           if (vis[id] === 1) return `<button ${head} class="q${fresh(id)}" aria-label="${T.secret}">?</button>`;
           return `<button ${head} aria-label="${techName(id)}, ${T.rank(h, size(id))}" class="${h === size(id) ? 'full' : h ? 'some' : can ? 'open' : 'shut'}${size(id) === 1 ? ' one' : ''}${n.gate || id === 'camp' ? ' gate' : ''}${can && c && c <= P.gems ? ' can' : ''}${fresh(id)}">${n.tower ? `<s data-f="${n.tower}"></s>` : `<svg viewBox="0 0 24 24">${glyphOf(id)}</svg>`}<em aria-hidden="true">${n.tower === id ? N.t[id] : words(id)[0]}</em><i>${n.cost.map((_, k) => `<u class="${k < h ? 'on' : ''}"></u>`).join('')}</i></button>`; }).join('')}</div>`;
-      el.querySelectorAll('[data-f]').forEach(s => { const t = s.dataset.f; if (!figs[t]) { figs[t] = document.createElement('canvas'); figs[t].width = figs[t].height = 88; figure(figs[t].getContext('2d'), t); } s.replaceWith(figs[t]); });
+      el.querySelectorAll('[data-f]').forEach(s => { const t = s.dataset.f; s.replaceWith(figs[t] = figs[t] || pic(t)); });
       if (cam) place(); // kartet kan ha vokst mot venstre eller opp
       shown = vis; return !!before && Object.keys(vis).some(id => before[id] !== vis[id]);
     }
@@ -706,7 +758,7 @@
     const blank = () => ({ gems: 0, earned: 0, tech: {}, best: {}, done: [], at: 0, tree: 2, reach: E.MAPS[0].id });
 
     // ---------- spillflyt ----------
-    function begin(g, isDemo) { game = g; demo = isDemo; fx = []; picked = sel = ghost = arm = foeId = null; hold = false; idle = 0; tipped = false; told = {}; if (!ON.cards) game.s.offer = null; autoT = 0; hudKey = ''; toastEl.classList.remove('on'); before = new Map(); corpses = []; slow = 0; stock(); hud(true); }
+    function begin(g, isDemo) { game = g; demo = isDemo; fx = []; picked = sel = ghost = arm = foeId = null; hold = false; idle = 0; tipped = false; told = {}; if (!ON.cards) game.s.offer = null; autoT = 0; hudKey = ''; toastEl.classList.remove('on'); before = new Map(); corpses = []; slow = 0; feel = new Map(); splats = []; steps = new Map(); stock(); hud(true); }
     function start(id, ch = [], rd = round()) { store.round = rd; dress(theme); begin(E.create(id, null, theme, P.tech, { ch, round: rd, hero: ON.path ? build() : null, cls: who() }), false); store.game = null; keep(); close(); resize(); if (ON.hero && !(P.seen || {}).hero) { P.seen = { ...P.seen, hero: 1 }; keep(); toast(T.heroHint(hname()), 6); } }
     // Temaet er bare utseende, så et lagret spill fortsetter i temaet som er valgt nå
     function resume(d) { try { dress(store.theme); begin(E.create(d.map, { ...d, theme }), false); close(); resize(); if (game.s.offer) showCards(); } catch (e) { store.game = null; showStart(); } }
@@ -752,9 +804,9 @@
       if (n) { if (game.unlocked(n) && game.s.gold >= game.price(n)) setPick(n); }
       else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); act('go'); }
     };
-    const onHide = () => { if (document.hidden && !demo && !game.s.over) { save(); if (menu.hidden) showPause(); } };
+    const onHide = () => { if (document.hidden) hidAt = performance.now(); else back(); if (document.hidden && !demo && !game.s.over) { save(); if (menu.hidden) showPause(); } };
     box.addEventListener('pointerdown', () => { idle = 0; }, true); box.addEventListener('keydown', () => { idle = 0; }, true);
-    document.addEventListener('keydown', onKey); document.addEventListener('visibilitychange', onHide);
+    document.addEventListener('keydown', onKey); document.addEventListener('visibilitychange', onHide); root.addEventListener('pageshow', back); box.addEventListener('contextrestored', later, true);
     const ro = new ResizeObserver(resize); ro.observe(box); ro.observe(stage);
     if (opt.resume) { if (X.THEMES[opt.resume.theme]) store.theme = opt.resume.theme; resume(opt.resume); if (!demo) showPause(); } else if (opt.map) start(opt.map); else showStart();
     raf = requestAnimationFrame(frame);
@@ -774,7 +826,7 @@
       pause() { if (!demo && menu.hidden) showPause(); },
       save: () => demo || game.s.over ? null : game.save(),
       get game() { return game; },
-      destroy() { save(); dead = true; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onHide); if (ac) ac.close(); if (M3) M3.free(); box.remove(); }
+      destroy() { save(); dead = true; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onHide); root.removeEventListener('pageshow', back); clearTimeout(redoT); if (ac) ac.close(); if (M3) M3.free(); box.remove(); }
     };
   }
   root.TowerWatch = { mount };

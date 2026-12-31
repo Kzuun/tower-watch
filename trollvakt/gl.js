@@ -62,6 +62,8 @@
     // flytt, drei (z, så y, så x) og skaler alt som tegnes fram til pop()
     push(x = 0, y = 0, z = 0, rz = 0, ry = 0, rx = 0, s = 1) { this.st.push(this.m); this.m = this.mul(this.m, x, y, z, rz, ry, rx, s, s, s); return this; }
     pop() { this.m = this.st.pop(); return this; }
+    // trykker sammen eller strekker det som tegnes etterpå, innenfor siste push
+    squash(w, h) { this.m = this.mul(this.m, 0, 0, 0, 0, 0, 0, w, w, h); return this; }
     mul(m, x, y, z, rz, ry, rx, sx, sy, sz) {
       const a = Math.cos(rz), b = Math.sin(rz), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rx), f = Math.sin(rx);
       const r = [a * c * sx, (a * d * f - b * e) * sy, (a * d * e + b * f) * sz, b * c * sx, (b * d * f + a * e) * sy, (b * d * e - a * f) * sz, -d * sx, c * f * sy, c * e * sz], o = new Array(12);
