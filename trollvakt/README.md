@@ -82,7 +82,7 @@ Kurvene for rekyl, slag, sats og oversving ligger i `ease` i `art.js` og brukes 
 
 Varm olje i middelaldertemaet kaster klumper (`OIL` og `s.oil` i `engine.js`). Skaden er den samme som for ildtårnet i de andre temaene, men den kommer når klumpene lander.
 
-Bålet i trolltemaet har et eget angrep (`EMBER`, `embers`, `ignite` og `burnTurn` i `engine.js`). Det kaster ildklumper som ligger i `s.oil` mens de er i lufta, og blir til brennende felter i `s.fields` når de lander. Felter fra samme bål legges ikke sammen, og `EMBER.dmg` er satt slik at tårnet gjør omtrent like mye skade som ildtårnet i de andre temaene. Teksten ligger i `OWN` i `text.js`.
+Bålet i trolltemaet har et eget angrep (`EMBER`, `embers`, `ignite` og `burnTurn` i `engine.js`). Det kaster ildklumper som ligger i `s.oil` mens de er i lufta, og blir til brennende felter i `s.fields` når de lander. Felter fra samme bål legges ikke sammen, og `EMBER.dmg` er satt slik at tårnet gjør omtrent like mye skade som ildtårnet i de andre temaene. Teksten ligger i `OWN` i `text.js`. Feltene er sprekker som gløder (`cracks`, `fieldAt` og `field` i `art.js`, `field` i `models.js`), med gnister fra `fumes`.
 
 ### Bilder som blir borte
 

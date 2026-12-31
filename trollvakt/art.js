@@ -746,13 +746,47 @@
   const oilAt = (o, i, time, back = 0) => { const n = i * .07, k = Math.max(0, Math.min(1, ((time - o.t0) / (o.t - o.t0) - n) / (1 - n) - back)), [x, y] = o.pts[i]; return [o.x + (x - o.x) * k, o.y + (y - o.y) * k, .85 * (1 - k) + Math.sin(k * Math.PI) * .75, k]; };
   // Bålet i trolltemaet kaster ild. Fargene er mørk, glød, lys og kjerne, og hot er hvitgløden, med blå flammer som på selve tårnet
   const EMBERS = [['#c23a10', '#ff8a1f', '#ffe08a'], ['#e8641c', '#5fb0ff', '#ffffff']];
-  // Feltet på bakken: hvor stort og hvor sterkt det brenner nå, felles for begge tegnestilene
-  const fieldAt = (q, time) => { const out = Math.max(0, Math.min(1, (q.end - time) / .8)); return [ease.pop(Math.min(1, (time - q.t0) * 2.2)), out * Math.min(1, (time - q.t0) * 5)]; };
-  const TONGUES = [[-.5, .1, .5], [.46, .2, .46], [.02, -.34, .42], [-.08, .42, .6]];
-  function field(c, q, time) {
-    const x = q.x * U, y = q.y * U + 3, [g, out] = fieldAt(q, time), r = q.r * U * g, h = EMBERS[q.hot ? 1 : 0]; if (r <= 0 || out <= 0) return; c.save();
-    c.globalAlpha = Math.min(1, out * 2) * .5; ell(c, '#2c1710', x, y, r, r * .72); c.globalAlpha = out * (.42 + .08 * Math.sin(time * 2.6 + q.id)); ell(c, h[0], x, y, r * .84, r * .58); ell(c, h[1], x, y, r * .52, r * .34);
-    c.globalAlpha = Math.min(1, out * 1.5) * .92; for (const [a, b, s] of TONGUES) flame(c, x + a * r, y + b * r * .72 + 3, s * (.35 + .65 * out) * (r / 20) * (1 + .1 * Math.sin(time * 3 + a * 9 + q.id)), time * .5 + a * 5 + q.id, h); c.restore();
+  // Den brennende bakken: brede sprekker med lava, glør mellom dem, og flammer og gnister som slår opp. Felles for begge tegnestilene
+  const LAVA = [['#b8300c', '#ff7a1a', '#ffd873'], ['#d8481a', '#ffb347', '#ffffff']], FLAMES = [[.04, .02, .74], [-.62, -.1, .4], [.62, .14, .44], [.34, -.56, .34], [-.38, .56, .44], [-.28, -.58, .3], [.32, .66, .36]], maze = new WeakMap();
+  // Sprekkene i ett felt: [x1, y1, x2, y2, bredde først, bredde sist, start, slutt], der start og slutt er avstanden fra midten langs sprekken
+  function cracks(q) {
+    let l = maze.get(q); if (l) return l; l = []; const R = i => rnd(q.id % 977 + i * 1.7), F = [0, .22, .48, .74, 1], W = [1, .8, .56, .34, 0];
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.047 + (R(i) - .5) * .6, L = .74 + R(i + 9) * .22, p = F.map((f, j) => { const v = a + (j ? (R(i * 5 + j + 20) - .5) * (.95 - f * .35) : 0); return [Math.cos(v) * L * f, Math.sin(v) * L * f]; });
+      for (let j = 0; j < 4; j++) l.push([...p[j], ...p[j + 1], W[j], W[j + 1], F[j], F[j + 1]]);
+      for (const k of [1 + i % 2, 3]) { const v = Math.atan2(p[k][1], p[k][0]) + (R(i * 3 + k + 50) > .5 ? .9 : -.9), d = (k === 3 ? .14 : .24) + R(i + k + 60) * .12; l.push([...p[k], p[k][0] + Math.cos(v) * d, p[k][1] + Math.sin(v) * d, W[k] * .6, 0, F[k], Math.min(1, F[k] + .35)]); }
+    }
+    maze.set(q, l); return l;
+  }
+  // Hvor langt feltet er kommet: reach er hvor langt ut sprekkene når, glow hvor sterkt de lyser, base hvor synlig den svidde bakken er, fire(i) størrelsen på flamme i
+  function fieldAt(q, time) {
+    const age = time - q.t0, left = q.end - time, on = (x, T) => Math.max(0, Math.min(1, x / T)), e = 1 - on(age, .22);
+    return { age, reach: 1 - e * e, glow: on(left - .15, .7), wide: .7 + .3 * on(age, .3), base: on(age, .1) * on(left, .3), fire: i => { const k = age - .06 - i * .05; return k <= 0 ? 0 : ease.pop(Math.min(1, k * 2.4)) * on(left - .1 - i * .06, .45); } };
+  }
+  // Delene av sprekkene som har rukket å åpne seg
+  const opened = (q, reach) => cracks(q).filter(l => reach > l[6]).map(([a, b, x, y, w, n, s, e]) => { const k = Math.min(1, (reach - s) / (e - s)); return [a, b, a + (x - a) * k, b + (y - b) * k, w, n]; });
+  // Omrisset av sprekkene i lag i (mørk, glød, kjerne). Hver sprekk er en kile som smalner utover. Når feltet har åpnet seg helt, gjenbrukes omrisset
+  const outline = new WeakMap();
+  function veins(q, v, r, i) {
+    const done = v.age > .4, had = done && outline.get(q); if (had && had.r === r && had[i]) return had[i];
+    const K = r * .19 * v.wide * [1, .62, .28][i], c = new Path2D();
+    for (const [a, b, X, Y, w, n] of opened(q, v.reach)) { if (i === 2 && w < .5) continue; const dx = X - a, dy = Y - b, L = Math.hypot(dx, dy) || 1, u = -dy / L, m = dx / L, A = K * w, B = Math.max(.25, K * n), P = (p, q, d) => [p * r + u * d, (q * r + m * d) * .74]; c.moveTo(...P(a, b, A)); c.lineTo(...P(X, Y, B)); c.lineTo(...P(X, Y, -B)); c.lineTo(...P(a, b, -A)); c.closePath(); if (B > .5) { c.moveTo(X * r + B, Y * r * .74); c.ellipse(X * r, Y * r * .74, B, B * .74, 0, 0, TAU, true); } }
+    c.moveTo(K * 1.7, 0); c.ellipse(0, 0, K * 1.7, K * 1.25, 0, 0, TAU, true); if (done) { const o = had && had.r === r ? had : { r }; o[i] = c; outline.set(q, o); } return c;
+  }
+  function field(c, q, time, rich = true) {
+    const x = q.x * U, y = q.y * U + 3, v = fieldAt(q, time), r = q.r * U, h = EMBERS[q.hot ? 1 : 0], lava = LAVA[q.hot ? 1 : 0]; if (v.age < 0 || v.base <= 0) return; c.save();
+    const g = .35 + .65 * v.reach; for (const [col, k, al] of [['#3a2a20', 1.04, .5], ['#1c1413', .88, .72]]) { c.globalAlpha = v.base * al; c.fillStyle = col; c.beginPath(); for (let i = 0; i < 14; i++) { const a = i * .4488, d = r * g * k * (.9 + rnd(q.id % 977 + i * 3) * .2); c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d * .74); } c.fill(); }
+    c.globalAlpha = v.base * v.glow * .42; ell(c, lava[0], x, y, r * .8 * v.reach, r * .58 * v.reach); ell(c, lava[1], x, y, r * .42 * v.reach, r * .3 * v.reach);
+    c.globalAlpha = v.base * v.glow; for (let i = 0; i < 9; i++) { const a = i * 2.4 + q.id, d = r * (.3 + .6 * rnd(q.id % 977 + i)) * v.reach; ell(c, lava[1 + i % 2], x + Math.cos(a) * d, y + Math.sin(a) * d * .74, 1.1, .8); }
+    c.translate(x, y); lava.forEach((col, i) => { c.globalAlpha = i ? v.base * v.glow : v.base; c.fillStyle = col; c.fill(veins(q, v, r, i)); }); c.translate(-x, -y);
+    c.globalAlpha = .95; for (const i of rich ? [5, 3, 1, 0, 2, 4, 6] : [1, 0, 2]) { const k = v.fire(i), [a, b, s] = FLAMES[i]; if (k > .03) flame(c, x + a * r, y + b * r * .74 + 3, s * k * (r / 20) * (1 + .1 * Math.sin(time * 4 + i * 2 + q.id)), time * .7 + i * 2 + q.id, h); }
+    c.restore();
+  }
+  // Gnistene som spruter fra midten. Tegnes oppå i begge tegnestilene
+  function fumes(c, q, time, rich) {
+    const v = fieldAt(q, time), x = q.x * U, y = q.y * U + 3, r = q.r * U; if (v.age < 0) return; c.save();
+    const n = rich ? 11 : 4, round = Math.floor((v.age - .05) / .8), k = ((v.age - .05) / .8 - round) * 1.25; if (v.age > .05 && k < 1 && v.glow > .3) { c.strokeStyle = q.hot ? '#ffffff' : '#ffc04a'; c.lineCap = 'round'; c.lineWidth = 1.3 * (1 - k) + .5; c.globalAlpha = Math.min(1, (1 - k) * 2); c.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * TAU + round + q.id, d = r * (.35 + rnd(q.id % 977 + i + round * 9) * .75), at = k => [x + Math.cos(a) * d * k, y + Math.sin(a) * d * k * .5 - Math.sin(Math.min(1, k) * 2.6) * r * (.7 + rnd(i + round) * .5)]; c.moveTo(...at(k)); c.lineTo(...at(Math.max(0, k - .09))); } c.stroke(); }
+    c.restore();
   }
   function lump(c, o, time) {
     const h = EMBERS[o.hot ? 1 : 0]; o.pts.forEach((_, i) => {
@@ -777,5 +811,5 @@
   }
   // Lerretene som er tegnet på forhånd, lages på nytt. Android kan tømme dem mens appen ligger i bakgrunnen
   const renew = () => { puffy = buf = null; };
-  root.TowerArt = { ease, EMBERS, TONGUES, fieldAt, field, oil, oilAt, OILS, splat, SPLAT, renew, SKY, LIT, torches, shade, weather, ripples, treesOf, sway, smoke, shadows, corpse, flame, FALL, colours, set juice(q) { JUICE = q; }, set grow(q) { GROW = q; }, get grow() { return GROW; }, U, LAND, land, tower, foe, marks, shot, life, hero, soldier, helper, gun, trap, wall, boulder, signs, PAL, falling, ell, line, poly };
+  root.TowerArt = { ease, EMBERS, LAVA, FLAMES, fieldAt, opened, field, fumes, oil, oilAt, OILS, splat, SPLAT, renew, SKY, LIT, torches, shade, weather, ripples, treesOf, sway, smoke, shadows, corpse, flame, FALL, colours, set juice(q) { JUICE = q; }, set grow(q) { GROW = q; }, get grow() { return GROW; }, U, LAND, land, tower, foe, marks, shot, life, hero, soldier, helper, gun, trap, wall, boulder, signs, PAL, falling, ell, line, poly };
 })(self);

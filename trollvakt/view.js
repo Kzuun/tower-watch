@@ -306,7 +306,7 @@
       const seenFoe = foeId && s.foes.find(f => f.id === foeId); if (seenFoe) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(seenFoe.x * U, seenFoe.y * U + 9, 18, 8, 0, 0, 6.29); ctx.stroke(); }
       const hero = s.hero && !s.hero.back && s.hero, most = game.heroHp(), rk = rankOf(s.build, s.cls);
       if (on) { if (hero) A.life(ctx, hero, most, hero.x * U, hero.y * U - 42); for (const u of s.units) A.life(ctx, u, u.max || game.menHp(), u.x * U, u.y * U - 28); }
-      if (!on) for (const q of s.fields) A.field(ctx, q, now);
+      if (!on) for (const q of s.fields) A.field(ctx, q, now, rich());
       if (!on) for (const q of splats) A.splat(ctx, q, now - q.at);
       for (const q of s.traps) A.trap(ctx, q, now, theme);
       const list = on ? [] : s.towers.map(t => [t.y + .2, () => A.tower(ctx, t.type, t.x * U, t.y * U, { theme, lv: t.lv, spec: t.spec, aim: feel.get(t.id).aim, tip: feel.get(t.id).tip, pop: feel.get(t.id).pop, since: now - t.last, time: now + t.id })]);
@@ -315,6 +315,7 @@
       if (!on) { if (hero) list.push([hero.y + .1, () => A.hero(ctx, hero.up ? { ...hero, y: hero.y - hero.up } : hero, now, theme, most, rk.L, rk.way, rk.cls)]); for (const u of s.units) list.push([u.y, () => u.bone ? A.helper(ctx, u, now, theme) : u.wall ? A.wall(ctx, u, now, theme) : A.soldier(ctx, u, now, theme)]); for (const g of s.guns) list.push([g.y, () => A.gun(ctx, g, now, theme)]); for (const q of s.rolls) list.push([q.y + .2, () => A.boulder(ctx, q, now, theme)]); }
       list.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
       if (!on) { for (const p of s.shots) A.shot(ctx, p, now, theme); for (const o of s.oil) A.oil(ctx, o, now); }
+      for (const q of s.fields) A.fumes(ctx, q, now, rich());
       for (const b of s.bombs) A.falling(ctx, b, 1 - Math.max(0, b.t - now) / E.POWERS.hit.fall, b.k === 'fire' ? 'fire' : theme);
       for (const q of s.towers) if (q.hotT > now) A.flame(ctx, q.x * U, q.y * U + 14, .5 + .1 * Math.sin(now * 9), now, theme === 'scifi' ? ['#1f9fc4', '#5af4ff', '#eaffff'] : undefined);
       for (const f of s.foes) if (f.y > -.5) A.signs(ctx, f, now, theme, on ? M3.lift(f) * U + 4 : undefined);
