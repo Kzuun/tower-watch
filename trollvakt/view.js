@@ -9,6 +9,7 @@
           storage  nøkkel for lagring på enheten, eller false for å slå av
           sync     { load: async () => prog | null, save: prog => ... } lagrer framgangen et annet sted i tillegg
           account  innlogging og lagring på nett, se account.js
+          guide    adressen til guiden. Viser et spørsmålstegn på startskjermen som åpner den i en ny fane
           install  { ready: () => bool, go: () => void, onChange } viser knappen «Installer spillet» i innstillingene
           sound    false starter uten lyd
           features slå av deler av spillet, f.eks. { hero: false, cards: false }. Alle delene står i ON i engine.js
@@ -26,6 +27,7 @@
     pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
     run: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3l15 9-15 9z"/></svg>',
     gear: '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" d="M3 7h8M17 7h4M3 17h4M13 17h8"/><circle cx="14" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="2.400"/><circle cx="10" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="2.400"/></svg>',
+    help: '<svg viewBox="0 0 24 24"><path d="M7.500 8.500a4.500 4.500 0 1 1 6.700 3.900c-1.500.9-2.200 1.700-2.200 3.400" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="20.500" r="1.900" fill="currentColor"/></svg>',
     star: '<svg viewBox="0 0 24 24"><path d="M12 2l3 6.500 7 .8-5.200 4.700 1.500 7L12 17.500 5.700 21l1.500-7L2 9.300l7-.8z"/></svg>'
   };
   const GLYPH = {
@@ -519,7 +521,7 @@
     function showStart(fresh) {
       const g = store.game, old = menu.querySelector('.tv-maps') ? menu.firstChild.scrollTop : 0, was = !fresh && $('.tv-maps') ? $('.tv-maps').scrollLeft : null, rd = round(); backdrop();
       const pick = E.MAPS.findIndex(m => m.id === store.level), lv = pick >= 0 && openLevel(pick) ? pick : nextLevel(), L = E.MAPS[lv], K = pk(L.id), top = topLevel(), [hx, hy] = trip(lv), best = E.goodFor(L.id).slice(0, 3), haveT = t => !E.TECH[t] || rank(t) > 0;
-      open(`<div class="tv-l"><div class="tv-top"><h1>${T.title}</h1><button type="button" class="tv-gear" data-a="settings" aria-label="${T.settings}" title="${T.settings}">${ICON.gear}</button></div>
+      open(`<div class="tv-l"><div class="tv-top"><h1>${T.title}</h1><span class="tv-tools">${opt.guide ? `<a class="tv-gear" href="${opt.guide}" target="_blank" rel="noopener" aria-label="${T.guide}" title="${T.guide}">${ICON.help}</a>` : ''}<button type="button" class="tv-gear" data-a="settings" aria-label="${T.settings}" title="${T.settings}">${ICON.gear}</button></span><p class="tv-nonet" role="status"></p></div>
         <div class="tv-themes" role="group" aria-label="${T.theme}">${IDS.map(v => `<button type="button" data-a="theme" data-v="${v}" aria-pressed="${v === theme}"><canvas width="240" height="180"></canvas><b>${X.THEMES[v][store.lang].name}</b></button>`).join('')}</div>
         ${E.roundOpen(P) ? `<div class="tv-art" role="group" aria-label="${T.round}">${[1, 2].map(v => `<button type="button" data-a="round" data-v="${v}" aria-pressed="${v === rd}">${T.rounds[v - 1]}</button>`).join('')}</div>` : ''}
         <div class="tv-maps"><div class="tv-trip${rd === 2 ? ' two' : ''}" style="width:${tripW}px;height:${MH}px"><s></s>${top < E.MAPS.length - 1 ? `<div class="tv-fog" style="left:${trip(top)[0] + 34}px"></div>` : ''}${E.MAPS.map((m, i) => { const at = `style="left:${trip(i)[0]}px;top:${trip(i)[1]}px"`; return openLevel(i) ? `<button type="button" ${at} data-a="level" data-m="${m.id}" class="${P.done.includes(pk(m.id)) ? 'done' : ''}" aria-pressed="${i === lv}" aria-label="${i + 1}. ${N.maps[i]}"><b>${i + 1}</b>${!P.done.includes(pk(m.id)) ? '' : ON.stars ? starRow((ON.heroes ? (P.hstars[who()] || {}) : P.stars || {})[pk(m.id)] || 0) : ICON.check}</button>` : `<button type="button" ${at} disabled aria-label="${T.locked(i + 1)}">${ICON.lock}</button>`; }).join('')}<canvas class="tv-me" width="132" height="132" style="left:${hx}px;top:${hy}px"></canvas></div></div></div>
@@ -795,6 +797,8 @@
       if (q && q.tech && (q.earned > P.earned || q.earned === P.earned && !dirty && q.at > P.at)) { adopt(q); keep(); if (demo) ($('.tv-tree') ? showTech : $('.tv-path') ? showHero : showStart)(); }
       else if (P.at) opt.sync.save(JSON.parse(JSON.stringify(P)));
     }).catch(() => {});
+    // Guiden er en egen side på nettet. Uten nett blir spilleren værende her og får vite hvorfor
+    menu.addEventListener('click', ev => { if (ev.target.closest('a.tv-gear') && navigator.onLine === false) { ev.preventDefault(); $('.tv-nonet').textContent = T.noNet; } });
     if (opt.install) opt.install.onChange = () => { if (!dead && demo && $('[data-a=fx]')) showSettings(); };
     if (acc) acc.start({
       get: () => P,
