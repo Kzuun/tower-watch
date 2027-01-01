@@ -411,6 +411,10 @@
     v.kick = ease.kick(v.since, .34); if (v.tip == null) v.tip = v.kick; v.left = Math.cos(v.aim) < 0 ? -1 : 1;
     c.save(); c.translate(x, y);
     if (v.pop != null && v.pop !== 1) { c.translate(0, 13); c.scale(Math.max(.02, v.pop), Math.max(.02, v.pop + (v.pop - 1) * .6)); c.translate(0, -13); }
+    if (lv > 5) { // det legendariske tårnet: stråler av gull bak det
+      const g = c.createRadialGradient(0, -4, 4, 0, -4, 34); g.addColorStop(0, 'rgba(255,226,120,.75)'); g.addColorStop(1, 'rgba(255,200,60,0)'); c.fillStyle = g; c.fillRect(-36, -40, 72, 72);
+      for (let i = 0; i < 8; i++) { const a = v.time * .5 + i * .785, q = a + .16; c.globalAlpha = .4; poly(c, '#ffe9a0', [[0, -4], [Math.cos(a) * 31, -4 + Math.sin(a) * 31], [Math.cos(q) * 31, -4 + Math.sin(q) * 31]]); } c.globalAlpha = 1;
+    }
     ell(c, 'rgba(12,24,34,.38)', 4 + s * 2, 14, 18 + s * 3, 7 + s); let up = 0;
     if (s) up = plinth(c, v.theme, s, v.time);
     else { ell(c, b[0], 0, 11, 16, 7.5); ell(c, b[1], 0, 8.5, 15.5, 7); ell(c, b[2], 2, 9, 12.5, 5); }
@@ -421,6 +425,7 @@
     c.save(); c.translate(0, 9); c.scale(1 + z, 1 - z); c.translate(0, -9); const f = TOWER[v.theme][type]; if (f) f(c, v); else trollTower(c, type, v); c.restore();
     if (plus) { c.save(); plus(c, v, true); c.restore(); } if (s) parapet(c, TH, s); if (sp) sp(c, v, false); S = 0;
     c.restore();
+    if (lv > 5) { const b = y - 41 + Math.sin(v.time * 2.4) * 1.500; poly(c, '#a86a12', [[x - 9, b + 7], [x - 10, b - 4], [x - 4.500, b + 1], [x, b - 7], [x + 4.500, b + 1], [x + 10, b - 4], [x + 9, b + 7]]); poly(c, '#ffd23f', [[x - 7.500, b + 5.500], [x - 8.300, b - 1], [x - 4, b + 3], [x, b - 4], [x + 4, b + 3], [x + 8.300, b - 1], [x + 7.500, b + 5.500]]); }
     const col = v.spec === 'b' ? '#7fe3f5' : '#ffd23f';
     for (let i = 0; i < lv; i++) { const a = x - (lv - 1) * 3 + i * 6; ell(c, '#1d1512', a, y + 18.500, 2.800, 2.800); ell(c, col, a, y + 18.200, 1.900, 1.900); }
   }

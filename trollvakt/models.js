@@ -407,6 +407,10 @@
     TH = theme; S = GROW ? lv > 3 ? 2 : lv > 1 ? 1 : 0 : 0; const h = pad(m, theme, lv, spec, v.t), s = (.82 + lv * .03), k = theme + '_' + type;
     if (GROW && spec) { m.push(0, 0, h); SPEC[type + '_' + spec](m, v); m.pop(); }
     v = { ...v, spec }; m.push(0, 0, h, FACE[type] && k !== 'scifi_ild' ? (type === 'horn' ? 1.1 : theme === 'orc' || theme === 'medieval' && type === 'lyn' ? yaw : 1.2) : yaw, 0, 0, s); if (v.w) m.squash(1 + v.w, 1 - v.w); if (S && PLUS[k]) PLUS[k](m, v); TOWER[theme][type](m, v); m.pop(); S = 0;
+    if (lv > 5) { // det legendariske tårnet: gullkuler rundt foten og en krone som svever over
+      for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 + v.t * .7; m.add('ball', cos(a) * .56, sin(a) * .56, .2 + sin(v.t * 2 + i * 2) * .07, .14, .14, .14, '#ffd23f', { e: .8, g: 1 }); }
+      const z = h + 1.42 + sin(v.t * 2.2) * .04; m.add('tube', 0, 0, z, .46, .46, .12, '#ffc62e', { e: .45, g: 1 }); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + v.t * .5; m.add('ball', cos(a) * .2, sin(a) * .2, z + .16, .1, .1, .18, '#ffe27a', { e: .7, g: 1 }); }
+    }
   }
 
   // ---------- landskap ----------

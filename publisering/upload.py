@@ -15,7 +15,7 @@ Rutene ligger fast og skal ikke lages på nytt. Workeren gamemfd-site er selve n
 """
 import base64, hashlib, json, os, subprocess, sys, tempfile
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'trollvakt', '')
-FILES = ['index.html', 'style.css', 'engine.js', 'feats.js', 'text.js', 'art.js', 'gl.js', 'models.js', 'pics.js', 'account.js', 'view.js']
+FILES = ['index.html', 'style.css', 'engine.js', 'feats.js', 'text.js', 'art.js', 'gl.js', 'models.js', 'pics.js', 'account.js', 'board.js', 'view.js']
 TYPES = {'js': 'text/javascript', 'css': 'text/css', 'html': 'text/html', 'webmanifest': 'application/manifest+json', 'png': 'image/png', 'svg': 'image/svg+xml', 'ico': 'image/x-icon'}
 # Alt pakkes i én index.html. Med flere filer kan Cloudflare gi gamle og nye om hverandre
 # mens en ny versjon sprer seg, og da kan en påbegynt runde gå tapt.

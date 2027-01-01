@@ -9,6 +9,7 @@ Lett tower defence uten avhengigheter og uten bildefiler. Åpne `index.html` i e
 - `view.js` og `style.css`: skjerm, trykk, menyer, lyd og lagring.
 - `pics.js`: bildene til talentene, egenskapene og kreftene til heltene, satt sammen av små SVG-deler. Nytt talent: legg bildet i `PICS`
 - `account.js`: innlogging og lagring på nett, brukt av `index.html` når serveren i `publisering/lagring-api.md` finnes.
+- `board.js`: henter og sender til poengtavlen for Endeløs vakt, når `SCORES` i `index.html` har en adresse. Kallene står i `publisering/poengtavle.md`
 - `manifest.webmanifest`, `sw.js` og ikonene: installering på telefonen og spilling uten nett. `sw.js` skal aldri røre `api/`.
 - `sim.js`: `node sim.js` sjekker balansen, se under.
 
@@ -31,6 +32,10 @@ Når brett 50 er klart, åpnes runde to: de samme brettene med seigere fiender (
 ### Bonusbrett
 
 `BONUS` i `engine.js` har åtte brett utenfor de femti, med egne regler (`rule`): `rush` (mye gull), `ants` (bittesmå fiender), `solo` (bare helten), `boss` (bare sjefer) og `dark` (tårn ser bare det som er opplyst). De låses opp med medaljer når spilleren har nådd brettet i `open`. Den første seieren gir utstyr som ikke finnes andre steder (`won` i `GEAR` i `feats.js`). De gir få medaljer, og teller ikke med i de femti. Navn og tekst: `bonuses` i `text.js`.
+
+### Endeløs vakt
+
+`b_endless` i `BONUS` starter lett og slutter aldri (`ENDLESS`: `grow` er veksten per bølge, `steep` gjør den brattere etter bølge 20, `medals` er hvor stor del av medaljene den gir). Poengene er 10 ganger nummeret på hver bølge som er slått, pluss ett for hver fiende. De ti beste forsøkene ligger i `prog.runs` og slås sammen av `bestRuns`. Mount-valget `scores` viser fanen «Alle» på poengtavlen.
 
 ### Achievements og utstyr
 
@@ -90,7 +95,9 @@ Treet har én startnode (`camp`) og vokser utover derfra. Hver node i `TECH` har
 
 I vinduet drar man med én finger eller mus, og zoomer med to fingre eller musehjulet (`gestures`, `lens` og `glide` i `view.js`).
 
-`upgradeProgress` flytter framgang fra det første treet (20 noder) og gir tilbake XP som var brukt. Treet har siden vokst til 163 noder (`OUTER` er de seks ytterste gruppene) uten at de gamle id-ene, prisene eller kravene ble endret, så framgang fra 62-nodersutgaven virker uten flytting. Endres id-er eller priser senere, øk `tree` og gjør det samme.
+`upgradeProgress` flytter framgang fra det første treet (20 noder) og gir tilbake XP som var brukt. Treet har siden vokst til 210 noder (`OUTER` er gruppene fra versjon 25 og 26, `_m` og `_u` er de to nyeste nodene i hver tårngruppe) uten at de gamle id-ene, prisene eller kravene ble endret, så framgang fra 62-nodersutgaven virker uten flytting. Endres id-er eller priser senere, øk `tree` og gjør det samme.
+
+`crown` er den legendariske noden. Den vises som «?» når Legends er nådd, og åpner seg når `treeHas` er lik `treeSize`. Da kan ett tårn om gangen nå nivå 7 (`mayCrown`). Gruppene rett utenfor en åpen gruppe tegnes som tomme rammer (`veiled` i `view.js`), så det synes hvor stort treet er.
 
 `moreMaps` tar med framgang fra da spillet hadde åtte brett: alt som var åpent, forblir åpent (`reach`).
 

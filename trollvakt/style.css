@@ -186,3 +186,12 @@
 .tv-cards.four{gap:7px}.tv-cards.four button{min-height:62px;padding:5px 12px 8px}
 .tv-sheet .tv-rule .tv-gems svg{width:16px;height:16px}
 @container (max-height:700px){.tv-home .tv-themes canvas{aspect-ratio:2/1;object-fit:cover}}
+
+.tv-zone.veil{border-color:color-mix(in srgb,var(--c) 26%,var(--edge));display:grid;place-items:center}.tv-zone.veil b{font-size:calc(var(--g)*.7);color:color-mix(in srgb,var(--c) 45%,var(--edge))}
+.tv-count{position:absolute;left:10px;top:8px;margin:0;padding:3px 10px;border-radius:9px;background:var(--edge);color:var(--sun);font-size:15px;pointer-events:none}
+.tv .tv-tree .crown{--s:calc(var(--g)*.95)!important;border-color:var(--sun);border-radius:50%;box-shadow:0 0 calc(var(--g)*.4) color-mix(in srgb,var(--sun) 60%,transparent)}.tv .tv-tree .deep{--s:calc(var(--g)*.8);border-color:var(--sun);color:var(--sun);font-size:calc(var(--g)*.42)}
+.tv-odd.first{border:2px solid var(--sun)}.tv-odd .tv-row{grid-column:2;margin:0}.tv .tv-card .tv-score{font-size:30px;color:var(--sun)}
+.tv-runs{list-style:none;margin:0;padding:0;display:grid;gap:6px}.tv-runs li{display:grid;grid-template-columns:30px minmax(70px,auto) minmax(0,1fr);gap:10px;align-items:center;padding:8px 10px;border-radius:11px;background:var(--edge)}.tv-runs .me{outline:2px solid var(--sun)}.tv-runs b{color:var(--soft);text-align:center}.tv-runs strong{font-size:21px;color:var(--sun)}.tv-runs span{text-align:right;overflow-wrap:anywhere}.tv-runs small{display:block;color:var(--soft)}
+.tv-nick{display:grid;gap:8px;margin:8px 0}.tv-nick label{display:grid;gap:4px}.tv-nick input{font:inherit;padding:10px;border-radius:10px;border:2px solid var(--pine3);background:var(--edge);color:var(--cream)}
+.tv .tv-tree.far .crown,.tv .tv-tree.far .deep{--s:calc(var(--g)*1.6)!important;font-size:calc(var(--g)*.9)}.tv-tree.far .crown svg{width:calc(var(--g)*.9);height:calc(var(--g)*.9)}
+.tv.low.wide .tv-sheet .go{white-space:normal;line-height:1.1}

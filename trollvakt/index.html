@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="style.css">
 <style>html,body{height:100%;margin:0;background:#14352f;overflow:hidden;overscroll-behavior:none}#spill{height:100%}</style></head>
 <body><div id="spill"></div>
-<script src="engine.js"></script><script src="feats.js"></script><script src="text.js"></script><script src="art.js"></script><script src="gl.js"></script><script src="models.js"></script><script src="pics.js"></script><script src="account.js"></script><script src="view.js"></script>
+<script src="engine.js"></script><script src="feats.js"></script><script src="text.js"></script><script src="art.js"></script><script src="gl.js"></script><script src="models.js"></script><script src="pics.js"></script><script src="account.js"></script><script src="board.js"></script><script src="view.js"></script>
 <script>{
   let spill, spot = null, wait = null, timer = 0;
   // På claude.ai lagres framgangen også utenfor nettleseren, så den følger spilleren mellom enheter.
@@ -29,7 +29,9 @@
     const link = document.createElement('link'); link.rel = 'manifest'; link.href = 'manifest.webmanifest'; document.head.append(link);
     navigator.serviceWorker?.register('sw.js').catch(() => {});
   }
-  const start = d => { spill = TowerWatch.mount(document.getElementById('spill'), { resume: d && d.game, sync: web ? null : sync, account, install, guide: 'https://gamemfd.app/guides/tower-watch/' }); };
+  // Poengtavlen for Endeløs vakt. Uten adresse viser spillet bare spillerens egne poeng. Se publisering/poengtavle.md
+  const SCORES = '';
+  const start = d => { spill = TowerWatch.mount(document.getElementById('spill'), { resume: d && d.game, sync: web ? null : sync, account, install, scores: web ? TowerBoard.connect(SCORES) : null, guide: 'https://gamemfd.app/guides/tower-watch/' }); };
   const hot = window.claude?.hot;
   hot?.snapshot(() => ({ game: spill?.save() || null }));
   if (hot?.ready) hot.ready(start); else start(hot?.data);
