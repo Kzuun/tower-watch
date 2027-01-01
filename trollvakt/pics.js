@@ -146,6 +146,27 @@
         at(horn, 19, 27, 1) + s('M36 14c4 4 5 9 3 15M41 9c5 6 7 14 4 22', '#d4ffe6', 2.800),
         c(10, 32, 8, '#6fae3a') + c(38, 32, 8, '#6fae3a') + c(24, 37, 9, '#8fd04a') + at(skull(), 24, 20, .95) + c(15, 38, 5, '#b4e86a', NO) + c(33, 38, 5, '#b4e86a', NO)] }
   };
+  // Rad 6 og 7: nye muligheter, så bildene viser hva som skjer
+  const moon = p('M6-15A15 15 0 1 0 14 8 12 12 0 1 1 6-15z', '#fff3c9'), back = l('M17 12C20-6 4-14-8-9', '#b8f05a', 3) + p('M-5-16L-17-7-4-1z', '#b8f05a'), push = [-10, 0, 10].map(y => l(`M-6 ${y}H8`, '#ffe9a8', 3) + p(`M6 ${y - 5}L15 ${y} 6 ${y + 5}z`, '#ffe9a8')).join(''), cards = at(p('M-9-13H9V13H-9z', '#5ab4f0'), -7, 2, 1, -14) + at(p('M-9-13H9V13H-9z', CR), 7, 1, 1, 12) + at(star(), 7, 1, .5, 12);
+  const mole = p('M-20 12C-14 2 14 2 20 12z', '#7a5432') + at(goblin('#8d7a6a', '#5f5046'), 0, -2, .7) + p('M-16 13C-8 6 8 6 16 13z', '#5a3b22', NO), net = s('M-14-14C-5-10 5-10 14-14M-14 14C-5 10 5 10 14 14M-14-14C-10-5-10 5-14 14M14-14C10-5 10 5 14 14M0-11V11M-11 0H11', INK, 4) + s('M-14-14C-5-10 5-10 14-14M-14 14C-5 10 5 10 14 14M-14-14C-10-5-10 5-14 14M14-14C10-5 10 5 14 14M0-11V11M-11 0H11', '#f6e3bf', 2);
+  const MORE = {
+    kriger: { w: [at(speed(), 19, 30, .95) + at(boot, 29, 29, .95) + at(moon, 12, 13, .55), at(burst('#d9b48a', '#f6e3bf'), 24, 33, 1) + l('M5 30C8 4 30 2 33 20', GO, 3.200) + at(boot, 33, 23, .75, 12)],
+      g: [at(tower, 14, 30, .75) + at(helmet, 32, 32, .8) + at(back, 24, 15, .8), at(shield(), 24, 31, .95) + at(helmet, 13, 15, .78) + at(helmet, 35, 15, .78)],
+      c: [at(tree, 13, 26, .9) + at(axe, 33, 28, .85, 18) + at(moon, 37, 10, .45), at(horn, 15, 27, .8) + at(push, 33, 24, .9)] },
+    skytter: { w: [at(mole, 24, 31, 1.050) + at(rings('#ffe9a8'), 24, 13, .6), at(net, 24, 24, .8) + at(glass, 37, 34, .6)],
+      g: [at(moon, 13, 12, .55) + at(eye, 24, 28, 1.100), at(ogre, 17, 27, .8) + at(aim, 17, 27, .6) + at(glass, 37, 24, .9)],
+      c: [at(spy, 22, 31, .95) + at(two(flame()), 27, 2, .5), [[11, 15], [24, 11], [37, 15]].map(([x, y]) => at(arrow(), x, y, .6, 180)).join('') + at(helmet, 24, 34, .85)] },
+    magiker: { w: [at(tree, 15, 26, .95) + at(flame(), 33, 28, .9) + at(moon, 38, 9, .4), at(flame(), 17, 27, .95) + at(glass, 36, 27, .95)],
+      g: [at(heart(), 24, 26, 1) + at(snow(), 24, 25, .55) + at(moon, 40, 9, .4), at(ball(VI, VD, '#fff'), 24, 24, 1.700) + at(snow(), 24, 24, .85)],
+      c: [at(cards, 24, 24, 1.150), at(ghost('#d9c2ff', '#8f68d0'), 11, 30, .55) + l('M14 20C18 8 28 8 32 16', VI, 2.600) + at(rays(VI, 8), 34, 27, .7) + at(staff(VI, '#fff'), 34, 27, .85, 10)] },
+    bygger: { w: [at(speed(), 19, 30, .95) + at(boot, 29, 29, .95) + at(hammer(), 14, 13, .5, -30), at(cannon, 19, 28, 1, -10) + at(glass, 38, 24, .9)],
+      g: [at(heart(), 20, 27, 1) + at(cup, 36, 17, .7), at(bricks, 24, 20, 1.120) + at(clock, 37, 35, .62)],
+      c: [at(cards, 24, 24, 1.150), at(gear(), 18, 27, 1) + at(clock, 35, 20, .78)] },
+    aander: { w: [at(speed('#d4ffe6'), 18, 28, 1) + at(cloud, 20, 11, .6) + at(ghost(), 31, 28, .85, 12), [[9, 14], [24, 10], [39, 14], [14, 29], [34, 29], [24, 37]].map(([x, y]) => at(ghost(), x, y, .48)).join('')],
+      g: [at(moon, 11, 12, .5) + at(eye, 24, 31, 1) + at(ghost(), 35, 13, .55), at(ghost(), 24, 24, 1.350) + at(goblin(), 8, 40, .35) + at(goblin(), 40, 40, .35)],
+      c: [at(mole, 24, 32, 1) + at(ghost(), 24, 11, .5), at(burst('#8f68d0', '#e3d2ff'), 14, 25, .8) + at(ghost(), 34, 25, .95)] }
+  };
+  for (const id in MORE) for (const w in MORE[id]) PICS[id][w].push(...MORE[id][w]);
   // Egenskapene. Styrke og ferdighet viser våpenet til helten
   const ARM = { kriger: sword(), skytter: bow + at(arrow(), 2, 0, .9, 90), magiker: staff(VI, '#fff'), bygger: hammer(), aander: scythe };
   const STATS = {

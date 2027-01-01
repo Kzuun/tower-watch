@@ -283,7 +283,9 @@
     else if (kind === 'kettle') { ell(c, b, 0, -12, 9.5, 2.6); fill(c, a, c => { c.arc(0, -12.5, 6.4, Math.PI, 0); }); }
     else if (kind === 'cap') { fill(c, b, c => { c.arc(0, -11.5, 6.6, Math.PI, 0); }); ell(c, a, -2, -16, 6, 2.6, -.2); poly(c, '#f7f1df', [[-6, -16], [-14, -20], [-9, -13]]); }
   }
+  let WEAR = {}; // det helten har på seg mens den tegnes
   function person(c, a, b, o = {}) {
+    if (WEAR.dye) [a, b] = WEAR.dye; if (WEAR.hat && o.hat) o = { ...o, hat: null, bare: 1 };
     gearBack(c);
     poly(c, b, [[-9, 9], [-5, -5], [5, -5], [9, 9]]); poly(c, a, [[-9, 9], [-5, -5], [0, -5], [-1, 9]]); c.fillStyle = '#4a3020'; c.fillRect(-7, 2, 14, 2.2);
     ell(c, o.skin || '#f0c79c', 0, -9, 6, 6); if (o.beard) fill(c, o.beard, c => { c.moveTo(-5.5, -8); c.quadraticCurveTo(0, 8, 6, -8); c.quadraticCurveTo(0, -4, -5.5, -8); });
@@ -307,6 +309,7 @@
     scifi_bue: (c, v, over) => { if (!over) { for (const y of S > 1 ? [-9, 9] : [0]) bar(c, '#c9cfe2', '#7f88a8', 0, y, S > 1 ? 17 : 23, 4); } else if (S > 1) { poly(c, '#1fb8c4', [[-6, -6], [-15, -12], [-10, -2]]); poly(c, '#1fb8c4', [[-6, 6], [-15, 12], [-10, 2]]); ell(c, '#ffd23f', 2, 0, 2, 2); } },
     scifi_stein: (c, v, over) => { if (!over) { if (S > 1) for (const y of [-11, 11]) { bar(c, '#c9cfe2', '#7f88a8', -6, y, 16, 7); ell(c, '#ff8a4a', 10, y, 2, 3); } } else { bar(c, S > 1 ? '#ffd23f' : '#e9edf8', '#98a1c0', -8, 0, 4, 20); } },
     scifi_frost: (c, v, over) => { if (!over) for (const y of S > 1 ? [-9, 9] : [-8]) { bar(c, '#9fe6f7', '#2f7fb8', -7, y, 15, 7); ell(c, '#eafcff', 5, y, 2, 2.400); } else if (S > 1) bar(c, '#ffd23f', '#a87a1a', 6, 0, 3, 13); },
+    scifi_ild: (c, v, over) => { const g = v.spec === 'b' ? '#5af4ff' : '#ff5d8f'; if (!over) { for (const y of S > 1 ? [-10, 10] : [-9]) { bar(c, '#98a1c0', '#434a70', -8, y, 19 + S * 2, 5); ell(c, g, 12 + S * 2, y, 1.800, 2.200); } if (S > 1) for (const y of [-1, 1]) poly(c, '#59628a', [[-9, y * 6], [-20, y * 13], [-15, y * 4]]); } else { line(c, g, 1.600, [[2, -1.500 - S], [13, -1.500 - S]]); if (S > 1) bar(c, '#ffd23f', '#a87a1a', 6, 0, 3, 11); } },
     scifi_snipe: (c, v, over) => { if (!over) { bar(c, '#e9edf8', '#98a1c0', 18, 0, 8 + S * 6, 3); if (S > 1) for (const y of [-8, 8]) poly(c, '#ff5d8f', [[-10, y * .5], [-18, y * 1.5], [2, y * .8]]); } else { ell(c, '#59628a', -3, -7, 5, 2.600); ell(c, '#ff5d8f', 2, -7, 1.6, 2); if (S > 1) bar(c, '#ffd23f', '#a87a1a', 14, 0, 3, 13); } }
   };
   // Ekstra på de andre som ikke er figurer, bak (over = false) og foran
@@ -315,7 +318,6 @@
     orc_ild: (c, v, over) => { if (!over && S > 1) for (const [x, y] of [[-16, -6], [-10, -16], [16, 2]]) flame(c, x, y + Math.sin(v.time * 2 + x) * 2, .42, v.time + x); },
     medieval_stein: (c, v, over) => { c.scale(1, 1); if (!over) { for (const a of [-13, 13]) { ell(c, '#3d2514', a, 8, 5.500, 5.500); ell(c, S > 1 ? '#e4b53c' : '#8d98a6', a, 8, 3.500, 3.500); } if (S > 1) flag(c, -13, -24, '#b83242', '#ffd23f', v.time, 11, 8); } else line(c, S > 1 ? '#ffd23f' : '#c9d1d8', 2, [[-8, 2], [7, 2]]); },
     medieval_ild: (c, v, over) => { if (!over) { for (const s of [-1, 1]) line(c, '#5c3a1e', 3, [[s * 15, 11], [s * 12, -18]]); line(c, S > 1 ? '#e4b53c' : '#5c3a1e', 3, [[-13, -18], [13, -18]]); if (S > 1) for (const s of [-1, 1]) flame(c, s * 13, -18, .4, v.time * .5 + s); } },
-    scifi_ild: (c, v, over) => { for (const s of [-1, 1]) if (over) { bar(c, '#e9edf8', '#98a1c0', s * 13 - 2.500, 0, 5, 14 + S * 3); ell(c, S > 1 ? '#ffd23f' : '#ff8a4a', s * 13, -8 - S, 2.600, 2.600); } else if (S > 1) flame(c, s * 7, -2, .5, v.time + s, ['#ff5d8f', '#ff9a4a', '#fff0b0']); },
     scifi_gift: (c, v, over) => { for (const s of S > 1 ? [-1, 1] : [1]) if (!over) { ell(c, '#5a8f1c', s * 12, 0, 5, 7); ell(c, '#c6f56b', s * 12 - 1, -1, 3.600, 5); ell(c, '#e9edf8', s * 12, -7, 4, 2); } if (over && S > 1) { c.fillStyle = '#ffd23f'; c.fillRect(-7, -15, 14, 2.400); } },
     scifi_lyn: (c, v, over) => { for (const s of S > 1 ? [-1, 1] : [1]) if (!over) { line(c, '#7f88a8', 3.400, [[s * 13, 9], [s * 13, -7]]); ell(c, '#98a1c0', s * 13, -9, 4, 4); ell(c, '#f4f6fd', s * 13 - 1, -10, 2, 1.800); if (Math.sin(v.time * 7 + s) > .3) line(c, '#bff6ff', 1.400, [[s * 12, -10], [s * 8, -15], [s * 7, -12], [s * 2, -18]]); } if (over && S > 1) { c.strokeStyle = '#ffd23f'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, -18, 11, 4, 0, 0, TAU); c.stroke(); } },
     scifi_horn: (c, v, over) => { if (!over) for (const s of S > 1 ? [-1, 1] : [1]) { line(c, '#98a1c0', 2, [[s * 11, 10], [s * 11, -12]]); ell(c, '#ff5d8f', s * 11, -13 , 2 + Math.sin(v.time * 5 + s), 2.400); } else if (S > 1) ell(c, '#ffd23f', 0, -5, 3.400, 2.400); }
@@ -336,8 +338,8 @@
     lyn_b: (c, v, back) => { if (!back) return; c.save(); c.translate(0, -13); c.rotate(v.time * .5); for (let i = 0; i < 8; i++) { c.rotate(TAU / 8); poly(c, i % 2 ? '#ffb03a' : '#fff3a0', [[-3, -8], [0, -23 - (i % 2) * 4 - Math.sin(v.time * 6 + i) * 2], [3, -8]]); } c.restore(); c.globalAlpha = .4; ell(c, '#fff3a0', 0, -13, 15, 15); c.globalAlpha = 1; },
     snipe_a: (c, v, back) => { if (back) { flag(c, -14, -28, GEAR[TH][0], '#ffd23f', v.time, -12, 15); return; } ell(c, '#efe3c8', -11, 9, 5.500, 5); c.fillStyle = '#efe3c8'; c.fillRect(-14, 11, 6, 4); for (const s of [-1, 1]) { fill(c, '#d9c79c', c => { c.moveTo(-11 + s * 4, 7); c.quadraticCurveTo(-11 + s * 12, 6, -11 + s * 10, -4); c.quadraticCurveTo(-11 + s * 7, 2, -11 + s * 2, 4); }); ell(c, '#2a2522', -11 + s * 2, 9, 1.400, 1.500); } },
     snipe_b: (c, v, back) => { if (back) return; const q = TIP[TH]; for (let i = 0; i < 4; i++) { const x = -18 + i * 4; line(c, TH === 'scifi' ? '#ff5d8f' : '#8a5a32', 2, [[x, 8], [x, -7]]); poly(c, q[1], [[x - 2.200, -6], [x, -12], [x + 2.200, -6]]); } c.fillStyle = TH === 'scifi' ? '#59628a' : '#5c3a1e'; c.fillRect(-21, 3, 16, 9); c.fillStyle = TH === 'scifi' ? '#98a1c0' : '#a8733f'; c.fillRect(-21, 3, 16, 2.600); },
-    ild_a: (c, v, back) => { for (let i = 0; i < 5; i++) { const a = (back ? Math.PI : 0) + .25 + i * .66; flame(c, Math.cos(a) * 18, 11 + Math.sin(a) * 7, .5, v.time + i * 1.700); } },
-    ild_b: (c, v, back) => { if (back) { c.globalAlpha = .35; ell(c, '#9fe0ff', 0, -12, 17, 21); c.globalAlpha = 1; } flame(c, 0, back ? 2 : 4, back ? 1.700 : .8, v.time, back ? ['#3f8fe8', '#8fd4ff', '#ffffff'] : ['#8fd4ff', '#e4f7ff', '#ffffff']); },
+    ild_a: (c, v, back) => { if (TH === 'scifi') { for (let i = 0; i < 3; i++) { const a = (back ? Math.PI : 0) + .5 + i * 1.05, x = Math.cos(a) * 18, y = 10 + Math.sin(a) * 7; ell(c, '#434a70', x, y, 4, 2.600); line(c, '#98a1c0', 2.400, [[x, y], [x, y - 7]]); c.globalAlpha = .5; ell(c, '#ff5d8f', x, y - 8, 4, 4); c.globalAlpha = 1; ell(c, '#fff0b0', x, y - 8, 1.800, 1.800); } return; } for (let i = 0; i < 5; i++) { const a = (back ? Math.PI : 0) + .25 + i * .66; flame(c, Math.cos(a) * 18, 11 + Math.sin(a) * 7, .5, v.time + i * 1.700); } },
+    ild_b: (c, v, back) => { if (TH === 'scifi') { if (!back) return; for (const s of [-1, 1]) { line(c, '#434a70', 4, [[s * 15, 11], [s * 15, -12]]); c.globalAlpha = .4; ell(c, '#5af4ff', s * 15, -15, 7, 7); c.globalAlpha = 1; ell(c, '#dffcff', s * 15, -15, 3.200, 3.200); line(c, '#5af4ff', 1.400, zig([s * 14, -14], [s * 3, -7], Math.floor(v.time * 12) + s)); } return; } if (back) { c.globalAlpha = .35; ell(c, '#9fe0ff', 0, -12, 17, 21); c.globalAlpha = 1; } flame(c, 0, back ? 2 : 4, back ? 1.700 : .8, v.time, back ? ['#3f8fe8', '#8fd4ff', '#ffffff'] : ['#8fd4ff', '#e4f7ff', '#ffffff']); },
     horn_a: (c, v, back) => { if (back) return; const k = Math.abs(Math.sin(v.time * 6)); for (const s of [-1, 1]) { c.fillStyle = GEAR[TH][1]; c.fillRect(s * 14 - 5, 2, 10, 10); ell(c, GEAR[TH][1], s * 14, 12, 5, 2.400); ell(c, '#f3ead2', s * 14, 2, 5.200, 2.600); line(c, '#ffd23f', 1.300, [[s * 14 - 5, 4], [s * 14 - 1, 11], [s * 14 + 3, 4], [s * 14 + 5, 8]]); line(c, '#6b4426', 1.800, [[s * 8, -5 - k * 4], [s * 13, 1 - k * 5]]); } },
     horn_b: (c, v, back) => { if (back) return; for (const [x, y] of [[-17, 11], [-12, 12], [-7, 13], [-14, 8], [-9, 9]]) { ell(c, '#a86a12', x, y + 1, 4, 2.400); ell(c, '#ffd23f', x, y, 4, 2.400); } c.fillStyle = '#6b4426'; c.fillRect(5, 4, 15, 9); c.fillStyle = '#9a6438'; c.fillRect(5, 4, 15, 3); ell(c, '#ffd23f', 12.500, 3, 6.500, 2.800); line(c, '#e4b53c', 1.600, [[12.500, 5], [12.500, 12]]); const k = (v.time * .8) % 1; c.globalAlpha = 1 - k; ell(c, '#fff3c4', 12 + Math.sin(v.time * 3) * 4, 0 - k * 10, 1.600, 1.600); c.globalAlpha = 1; }
   };
@@ -375,7 +377,10 @@
       gift: (c, v) => { ell(c, '#98a1c0', 0, 6, 13, 6.5); ell(c, '#5a8f1c', 0, -5, 10, 11); ell(c, '#a6e63c', -1, -4, 8.4, 8.6); ell(c, '#e3ffb0', -4, -8, 2.6, 3); for (let i = 0; i < 3; i++) { const q = (v.time * .6 + i * .33) % 1; ell(c, '#e3ffb0', -3 + i * 3, 2 - q * 11, 1.4, 1.4); } c.fillStyle = '#e9edf8'; c.fillRect(-6, -18, 12, 4); c.save(); c.translate(0, -5); c.rotate(v.aim); bar(c, '#e9edf8', '#7f88a8', 9, 0, 9, 6); c.restore(); },
       lyn: (c, v) => { poly(c, '#7f88a8', [[-7, 8], [-3, -14], [3, -14], [7, 8]]); for (let i = 0; i < 4; i++) { ell(c, '#c2501f', 0, 5 - i * 5, 9 - i * 1.4, 2.8); ell(c, '#ffa05a', -1, 4.2 - i * 5, 7.5 - i * 1.3, 1.6); } if (v.kick) { c.globalAlpha = v.kick * .6; ell(c, '#fff3a0', 0, -18, 14, 14); c.globalAlpha = 1; } ell(c, '#98a1c0', 0, -18, 7, 6.4); ell(c, '#f4f6fd', -2, -20, 3.4, 2.8); },
       snipe: (c, v) => turret(c, v, '#6f78a0', '#434a70', () => { bar(c, '#e9edf8', '#98a1c0', -11, 0, 14, 12); for (const y of [-3.4, 3.4]) bar(c, '#c9cfe2', '#7f88a8', 0, y, 25, 3); line(c, v.kick ? '#fff' : '#ff5d8f', 2, [[1, 0], [23, 0]]); }),
-      ild: (c, v) => { ell(c, '#434a70', 0, 4, 14, 8); ell(c, '#e9edf8', 0, 0, 13, 7.5); ell(c, '#c2501f', 0, -1, 10, 5.6); ell(c, '#ffb03a', 0, -1.5, 7, 3.8); flame(c, 0, -1, .55 + v.kick * .6, v.time, ['#ff5d8f', '#ff9a4a', '#fff0b0']); },
+      ild: (c, v) => { const hot = v.spec === 'b' ? ['#1f4fc4', '#5af4ff', '#ffffff'] : ['#c2185b', '#ff5d8f', '#fff0b0'], p = .5 + .5 * Math.sin(v.time * 5), lv = v.lv || 0; turret(c, v, '#c9cfe2', '#434a70', () => {
+        for (const s of [-1, 1]) for (let i = 0; i < 3 + (lv > 3); i++) { c.fillStyle = i % 2 ? '#7f88a8' : '#98a1c0'; c.fillRect(-12 + i * 4, s > 0 ? 4 : -4 - 5 - S, 2.600, 5 + S); } // kjøleribber
+        bar(c, '#e9edf8', '#7f88a8', -12, 0, 17, 11); bar(c, '#98a1c0', '#434a70', 4, 0, 13 + S * 2, 6 + S); c.globalAlpha = .45 + .3 * p; ell(c, hot[1], -4, 0, 7 + p, 7 + p); c.globalAlpha = 1; ell(c, hot[0], -4, 0, 5, 5); ell(c, hot[1], -4, 0, 3.800, 3.800); ell(c, hot[2], -4.500, -.800, 1.800 + p * .6, 1.800 + p * .6);
+        bar(c, '#59628a', '#2b2f4c', 15 + S * 2, 0, 4, 9 + S); c.globalAlpha = .5 + v.kick * .5; ell(c, hot[1], 20 + S * 2, 0, 3 + v.kick * 6, 3 + v.kick * 5); c.globalAlpha = 1; ell(c, hot[2], 20 + S * 2, 0, 1.800 + v.kick * 2, 1.800 + v.kick * 2); }); },
       horn: (c, v) => { poly(c, '#7f88a8', [[-7, 9], [-2, -6], [2, -6], [7, 9]]); c.save(); c.translate(0, -9); c.rotate(-.7 + Math.sin(v.time) * .15); ell(c, '#98a1c0', 0, 0, 5, 14); ell(c, '#e9edf8', 2, 0, 4, 12.5); line(c, '#7f88a8', 1.6, [[2, 0], [12, 0]]); ell(c, '#ff5d8f', 12, 0, 2.6, 2.6); waves(c, 13, 0, (Math.sin(v.time * 4) + 1) / 2, '#ff8ac2'); c.restore(); }
     }
   };
@@ -419,9 +424,33 @@
     const col = v.spec === 'b' ? '#7fe3f5' : '#ffd23f';
     for (let i = 0; i < lv; i++) { const a = x - (lv - 1) * 3 + i * 6; ell(c, '#1d1512', a, y + 18.500, 2.800, 2.800); ell(c, col, a, y + 18.200, 1.900, 1.900); }
   }
+  // Hver sjef har sitt eget utstyr og sin egen farge. Tegnes bak (back) og foran kroppen, i kroppens mål, med hodet ved HEADS
+  const KCOL = { slow: '#ffd23f', rush: '#ff7a2a', call: '#e0b25a', stun: '#ffe14d', ward: '#6fb8ff', dig: '#c08a4a', heal: '#5fe08a', twin: '#d77bff', rage: '#ff3b2a' };
+  const HEADS = { troll: [2, -13], orc: [1, -12], medieval: [-1, -22], scifi: [7, -13] }, MAT = { troll: ['#9a8f78', '#5f5644'], orc: ['#6a737d', '#33363f'], medieval: ['#c9d1d8', '#6f7985'], scifi: ['#c9cfe2', '#434a70'] };
+  function regalia(c, f, time, theme, back) {
+    const k = f.boss, [hx, hy] = HEADS[theme], [m, d] = MAT[theme], g = KCOL[k] || KCOL.slow, sci = theme === 'scifi', w = Math.sin(time * 3 + f.id); if (!k || k === 'slow') return;
+    if (back) {
+      if (k === 'rush') for (let i = 0; i < 4; i++) { const q = (time * 2.4 + i * .25) % 1; c.globalAlpha = .75 * (1 - q); if (sci) line(c, '#ff9a4a', 3.400, [[-9 - q * 6, -10 + i * 6], [-22 - q * 9, -10 + i * 6]]); else flame(c, -11 - i * 2.500 - q * 4, 8 - i * 6, .62, time + i); c.globalAlpha = 1; }
+      if (k === 'call') { flag(c, -12, hy - 20, g, '#8c1f1c', time, -14, 15); flag(c, 12, hy - 15, g, '#8c1f1c', time + 1, 13, 13); }
+      if (k === 'stun') for (const s of [-1, 1]) { line(c, d, 3.400, [[s * 7, 4], [s * 15, hy - 6]]); ell(c, '#fff3a0', s * 15, hy - 8, 4 + w * .5, 4 + w * .5); c.globalAlpha = .35; ell(c, g, s * 15, hy - 8, 8, 8); c.globalAlpha = 1; }
+      if (k === 'heal') { c.globalAlpha = .28 + .08 * w; ell(c, g, 0, hy + 8, 23, 25); c.globalAlpha = 1; for (let i = 0; i < 5; i++) { const a = -2.6 + i * .53; if (sci) line(c, '#bfffd6', 2.400, [[0, hy + 6], [Math.cos(a) * 21, hy + 6 + Math.sin(a) * 21]]); else { ell(c, '#2f8a4a', Math.cos(a) * 17, hy + 6 + Math.sin(a) * 17, 6.500, 3.400, a); ell(c, '#8ff0ae', Math.cos(a) * 18, hy + 5 + Math.sin(a) * 18, 4, 1.600, a); } } }
+      if (k === 'rage') for (const [x, y] of [[-12, -6], [-14, 1], [-9, -12], [11, -8]]) poly(c, '#7d1410', [[x - 3, y + 3], [x + Math.sign(x) * 7, y - 9], [x + 3, y + 2]]);
+      if (k === 'twin') { c.save(); c.globalAlpha = .55; c.translate(-7 + w * 1.500, -3); ell(c, g, hx - 4, hy, 8.500, 8); ell(c, '#5b2380', hx - 1, hy - .5, 1.600, 2); ell(c, '#5b2380', hx + 3.500, hy - .5, 1.600, 2); ell(c, g, -3, 1, 10, 9); c.restore(); }
+      if (k === 'dig') { line(c, sci ? '#98a1c0' : '#6b4426', 3.400, [[-13, 9], [10, hy - 8]]); poly(c, m, sci ? [[7, hy - 10], [14, hy - 20], [15, hy - 7]] : [[2, hy - 15], [12, hy - 13], [18, hy - 3], [10, hy - 8]]); }
+      if (k === 'ward') for (const s of [-1, 1]) { poly(c, d, [[s * 9, -9], [s * 20, -12], [s * 20, 4], [s * 14, 12], [s * 9, 6]]); poly(c, g, [[s * 11, -7], [s * 18, -9], [s * 18, 3], [s * 14, 8], [s * 11, 4]]); }
+      return;
+    }
+    if (k === 'rush') { for (const s of [-1, 1]) line(c, '#ffd08a', 2, [[hx + s * 2 - 2, hy + 2], [hx + s * 2 + 3, hy + 4]]); fill(c, g, c => { c.moveTo(hx - 3, hy - 7); c.quadraticCurveTo(hx - 9, hy - 22, hx - 20, hy - 13 + w * 2); c.quadraticCurveTo(hx - 12, hy - 12, hx - 7, hy - 3); c.closePath(); }); }
+    if (k === 'call') { fill(c, '#f0dcae', c => { c.moveTo(hx + 5, hy + 5); c.quadraticCurveTo(hx + 17, hy + 8, hx + 19, hy - 7); c.lineTo(hx + 12, hy - 6); c.quadraticCurveTo(hx + 11, hy + 1, hx + 4, hy + 2); c.closePath(); }); line(c, g, 2, [[hx + 12, hy - 6], [hx + 19, hy - 7]]); }
+    if (k === 'stun') { for (const s of [-1, 1]) if (Math.sin(time * 13 + s * 2) > -.2) line(c, '#fff3a0', 1.700, zig([s * 15, hy - 8], [hx, hy - 9], Math.floor(time * 14) + s)); }
+    if (k === 'heal') { ell(c, '#eafff0', 0, 2, 5.600, 5.600); c.fillStyle = '#1f9d4f'; c.fillRect(-1.300, -2, 2.600, 8); c.fillRect(-4, .700, 8, 2.600); }
+    if (k === 'rage') { for (const s of [-1, 1]) { const q = (time * 1.500 + (s > 0 ? .5 : 0)) % 1; c.globalAlpha = .7 * (1 - q); ell(c, '#ffd0c4', hx + s * (7 + q * 9), hy + 2 - q * 8, 2.500 + q * 4, 2 + q * 3); c.globalAlpha = 1; } line(c, g, 2.400, [[hx - 5, hy - 4], [hx - 1, hy - 1.500]]); line(c, g, 2.400, [[hx + 7, hy - 4], [hx + 3, hy - 1.500]]); for (const x of [-7, -2, 3]) line(c, d, 2.600, [[x, 4], [x + 3, 6]]); }
+    if (k === 'dig') { fill(c, sci ? '#ffb02e' : '#d9a03a', c => { c.arc(hx, hy - 3, 9, Math.PI, 0); c.closePath(); }); line(c, '#8a5a1a', 2.400, [[hx - 11, hy - 3], [hx + 12, hy - 3]]); c.globalAlpha = .35; poly(c, '#fff6c9', [[hx + 6, hy - 7], [hx + 30, hy - 13], [hx + 30, hy + 4]]); c.globalAlpha = 1; ell(c, '#fff6c9', hx + 5, hy - 7, 3, 3); }
+    if (k === 'twin') { ell(c, '#f3d4ff', 0, 1, 4.600, 4.600); line(c, '#8a35b8', 2.200, [[0, -4], [0, 6]]); }
+  }
   const SKIN = { smaa: ['#7d9a4a', '#56732f', '#b0c46c'], berg: ['#7c8487', '#555f65', '#a8b0ae'], konge: ['#8a7a56', '#5e5038', '#b5a376'] };
   function trollFoe(c, f, time, stone) {
-    const x = f.x * U, y = f.y * U, k = { smaa: .8, varg: .85, ravn: .9, berg: 1.12, konge: 1.75 }[f.type];
+    const x = f.x * U, y = f.y * U, k = { smaa: .8, varg: .85, ravn: .9, berg: 1.12, konge: 1.75 }[f.type], king = f.boss && !stone;
     const t = (f.d || 0) * (f.type === 'varg' ? 7.5 : 9) + f.id, bob = Math.abs(Math.sin(t)) * 2;
     const flip = f.dx < -.1 ? -1 : 1, cold = !stone && f.slowT > time;
     c.save(); c.translate(x, y);
@@ -432,7 +461,7 @@
       poly(c, col, [[-8, -1], [-17, -3], [-15, 3], [-8, 3]]); ell(c, col, 9, -4, 4.8, 4.2); poly(c, '#d9a03a', [[13, -5], [19, -2.5], [12.5, -1.5]]);
       poly(c, '#3a4150', [[-4, -2], [-12, -13 - w], [5, -2]]); ell(c, '#ff6a3d', 10, -5, 1.2, 1.2);
     } else {
-      ell(c, 'rgba(12,40,34,.35)', 3, 11 * k, 12 * k, 4.5 * k); c.scale(k * flip, k); c.translate(0, -bob);
+      ell(c, 'rgba(12,40,34,.35)', 3, 11 * k, 12 * k, 4.5 * k); c.scale(k * flip, k); c.translate(0, -bob); if (king) regalia(c, f, time, 'troll', true);
       if (f.type === 'varg') {
         const a = stone ? '#8f9794' : cold ? '#6d9ab0' : '#6a5f63', b = stone ? '#737c7a' : cold ? '#4c7890' : '#4a4148', r = Math.sin(t) * 5;
         for (const [q, s] of [[-8, r], [-5, -r], [6, -r], [9, r]]) line(c, b, 3, [[q, 4], [q + s * .7, 12 + bob]]);
@@ -460,6 +489,7 @@
         if (!king) line(c, '#2c2a1e', 1.2, [[0, -5], [4, -4], [8, -4.6]]);
         if (rock) poly(c, '#fff6cf', [[2, -4.5], [3.2, -7.5], [4.4, -4.5]]);
       }
+      if (king) regalia(c, f, time, 'troll', false);
     }
     c.restore();
   }
@@ -574,7 +604,7 @@
     },
     magiker(c, v, th, q) {
       poly(c, q[1], [[-7, -4], [7, -4], [11, 13], [-11, 13]]); poly(c, q[0], [[-6, -4], [3, -4], [5, 13], [-10, 13]]); person(c, q[0], q[1], th === 'scifi' ? {} : { beard: th === 'troll' ? undefined : q[2] });
-      if (th === 'scifi') { ell(c, '#e9c8b0', 0, -10, 6.800, 7); fill(c, q[1], c => { c.arc(0, -11, 7.600, Math.PI * .95, Math.PI * 1.95); c.closePath(); }); ell(c, q[4], 5, -14, 2, 2); for (const x of [2, 5.500]) ell(c, q[4], x, -9.500, 1.200, 1.500); }
+      if (WEAR.hat) ell(c, q[1], -2, -13, 6, 4.500); else if (th === 'scifi') { ell(c, '#e9c8b0', 0, -10, 6.800, 7); fill(c, q[1], c => { c.arc(0, -11, 7.600, Math.PI * .95, Math.PI * 1.95); c.closePath(); }); ell(c, q[4], 5, -14, 2, 2); for (const x of [2, 5.500]) ell(c, q[4], x, -9.500, 1.200, 1.500); }
       else if (th === 'troll') { ell(c, q[2], -5, -6, 4, 8); ell(c, q[2], 6, -5, 2.600, 6); poly(c, q[1], [[-13, -13], [12, -13], [8, -16], [-9, -16]]); poly(c, q[0], [[-8, -15], [7, -15], [1, -24], [-8, -30], [-4, -22]]); line(c, q[4], 2, [[-8, -16], [7, -16]]); }
       else { poly(c, q[1], [[-11, -13], [11, -13], [7, -16.500], [-7, -16.500]]); poly(c, q[0], [[-7, -15], [7, -15], [th === 'orc' ? 1 : 2, -32]]); ell(c, q[4], th === 'orc' ? 1 : 2, -31, 2.200, 2.200); line(c, th === 'orc' ? '#ffd23f' : '#ffe08a', 2, [[-7, -16], [7, -16]]); }
       held(c, v, () => { line(c, q[3], 3, [[-8, 0], [17, 0]]); c.globalAlpha = .35; ell(c, q[4], 21, 0, 9 + v.kick * 5, 9 + v.kick * 5); c.globalAlpha = 1; ell(c, q[4], 21, 0, 5 + v.kick * 2, 5 + v.kick * 2); ell(c, '#fff', 20, -1.500, 1.900, 1.900); });
@@ -596,7 +626,7 @@
   // Åndemanerens hjelpere: skjeletter, åndeulver eller droner
   function helper(c, u, time, theme) {
     const x = u.x * U, y = u.y * U, s = Math.sin(time * 9 + u.id) * (u.walk ? 3 : 0), left = Math.cos(u.aim || 0) < 0 ? -1 : 1, hit = time - u.last < .1 ? ease.lunge((time * 2 + u.id * .37) % 1) * 5 : 0, out = Math.min(1, (u.end - time) / 1.5), q = PAL.aander[theme];
-    c.save(); c.translate(x, y); c.globalAlpha = Math.max(.2, out); ell(c, 'rgba(12,30,30,.3)', 1, 9, 8, 3); if (u.rage > time) { c.globalAlpha *= .4; ell(c, q[4], 0, -2, 15, 15); c.globalAlpha = Math.max(.2, out); } c.scale(left * .95, .95);
+    c.save(); c.translate(x, y); c.globalAlpha = Math.max(.2, out); ell(c, 'rgba(12,30,30,.3)', 1, 9, 8, 3); if (u.rage > time) { c.globalAlpha *= .4; ell(c, q[4], 0, -2, 15, 15); c.globalAlpha = Math.max(.2, out); } { const k = .95 * Math.min(1.5, Math.max(.72, Math.sqrt(u.size || 1))); c.translate(0, 9); c.scale(left * k, k); c.translate(0, -9); }
     if (theme === 'scifi') { const f = Math.sin(time * 4 + u.id) * 2 - 6; c.translate(hit, f); for (const k of [-9, 9]) { line(c, '#434a70', 2, [[0, 0], [k, -4]]); c.globalAlpha *= .6; ell(c, '#d4fdff', k, -5, 6, 1.800); c.globalAlpha = out; } ell(c, '#59628a', 0, 0, 8, 6.500); ell(c, '#c9cfe2', -1, -1.500, 6.500, 4.600); ell(c, '#182c40', 4, 0, 3.200, 3.200); ell(c, '#5af4ff', 4.500, 0, 1.900, 1.900); line(c, '#434a70', 2, [[5, 4], [11, 5]]); }
     else if (theme === 'orc') { c.globalAlpha *= .85; for (const [a, k] of [[-7, s], [-3, -s], [5, s], [8, -s]]) line(c, '#6fb4e0', 2.600, [[a, 2], [a + k, 10]]); ell(c, '#6fb4e0', 0, -1, 11, 6); ell(c, '#c9ecff', -1, -3, 9, 4); ell(c, '#9fd8ff', 11 + hit, -5, 5.500, 5); poly(c, '#c9ecff', [[8, -8], [9, -15], [12, -9]]); poly(c, '#9fd8ff', [[14 + hit, -6], [20 + hit, -3], [14 + hit, -1]]); ell(c, '#fff', 12 + hit, -6, 1.400, 1.400); line(c, '#9fd8ff', 3.400, [[-10, -2], [-17, -8 + s]]); }
     else { const b = theme === 'troll' ? '#efe3c8' : '#dcd8e4', d = theme === 'troll' ? '#b3a482' : '#8f8a9c'; for (const [k, m] of [[-3, s], [3, -s]]) line(c, d, 2.400, [[k, 3], [k + m, 11]]); line(c, d, 2.400, [[0, -5], [0, 4]]); for (const k of [-3.500, -.500, 2.500]) line(c, b, 2, [[-4.500, k], [4.500, k]]); ell(c, b, 0, -11, 6, 5.600); poly(c, b, [[-3, -8], [4, -8], [3, -4], [-2, -4]]); for (const k of [0, 4]) ell(c, '#1c1a20', k, -11, 1.600, 1.900); ell(c, q[4], 0, -11, .700, .800); ell(c, q[4], 4, -11, .700, .800); line(c, d, 2.200, [[3, -2], [9 + hit, 0]]); if (theme === 'medieval') poly(c, '#aab4bd', [[8 + hit, -2], [20 + hit, -7], [10 + hit, 1]]); else line(c, '#6b4426', 3.600, [[9 + hit, 2], [15 + hit, -9]]); }
@@ -640,30 +670,93 @@
   // 7 våpenet lyser, 8 vinger, 9 krone av lys, 10 kuler i bane, 11 flammer. Fargen følger veien.
   const WAY = { w: ['#e5432a', '#8f1f12', '#ffb45a'], g: ['#2f7fd6', '#1b4a8c', '#9fe0ff'], c: ['#e4a91f', '#96660c', '#fff0a8'] }, OWN = { troll: '#2f6d8c', orc: '#2f62a8', medieval: '#b83242', scifi: '#25b8c8' };
   const colours = (way, theme) => WAY[way] || [OWN[theme], '#24303f', '#e9f6ff'];
+  // Hvert tema har sitt eget: troll pels, bein og runer. mennesker gull og ørnevinger. middelalder våpenfarger og hvite vinger. sci-fi kraftfelt og droner.
+  // 12 rune på bakken, 13 doble vinger, 14 større glorie, 15 lyssøyle
+  function wings(c, theme, q, f, k) {
+    for (const s of [1, -1]) {
+      if (theme === 'scifi') { for (let i = 0; i < 3; i++) { c.globalAlpha = .85; poly(c, i ? q[0] : q[2], [[s * 4, -3 + i * 3], [s * (21 - i * 4) * k, -16 * k + i * 7 - f], [s * (15 - i * 3) * k, -7 + i * 6 - f]]); } c.globalAlpha = 1; continue; }
+      const w = { troll: ['#2b2a33', '#4a4856', q[0]], orc: ['#a87a1a', '#ffd23f', '#fff0a8'], medieval: ['#aebccb', '#ffffff', q[2]] }[theme];
+      for (let i = 0; i < 4; i++) { const a = .95 - i * .38, l = (26 - i * 3.500) * k, X = s * Math.cos(a) * l, Y = -6 - Math.sin(a) * l * .8 - f; poly(c, w[0], [[s * 3, -5 + i * 1.500], [X, Y], [s * 5, 1 + i * 1.500]]); poly(c, w[1], [[s * 3, -5 + i * 1.500], [X, Y], [s * 4, -2 + i * 1.500]]); poly(c, w[2], [[X, Y], [X - s * 6, Y + 1], [X - s * 5, Y + 4]]); }
+    }
+  }
   function heroBack(c, L, way, theme, t, walk) {
-    const q = colours(way, theme), sw = Math.sin(t * (walk ? 9 : 2.200)) * (walk ? 2.500 : 1);
-    if (L > 10) for (let i = 0; i < 5; i++) { c.globalAlpha = .8; flame(c, -12 + i * 6, 10, .62 + (i % 2) * .2, t + i, [q[1], q[0], q[2]]); c.globalAlpha = 1; }
-    if (L > 8) { c.globalAlpha = .4 + .12 * Math.sin(t * 3); ell(c, q[2], 0, -10, 15, 15); c.globalAlpha = 1; for (let i = 0; i < 10; i++) { const a = i * .628 + t * .25; line(c, q[2], 1.5, [[Math.cos(a) * 12, -10 + Math.sin(a) * 12], [Math.cos(a) * 16.500, -10 + Math.sin(a) * 16.500]]); } }
-    if (L > 7) for (const s of [1, -1]) { const f = Math.sin(t * 3) * 2; if (theme === 'scifi') { for (let i = 0; i < 3; i++) poly(c, i ? q[0] : q[2], [[s * 4, -3 + i * 3], [s * (20 - i * 4), -15 + i * 7 - f], [s * (15 - i * 3), -7 + i * 6 - f]]); } else { fill(c, q[1], c => { c.moveTo(s * 3, -4); c.quadraticCurveTo(s * 15, -22 - f, s * 23, -13 - f); c.lineTo(s * 18, -8 - f); c.lineTo(s * 20, -3 - f * .6); c.lineTo(s * 13, -1); c.lineTo(s * 13, 4); c.lineTo(s * 3, 3); c.closePath(); }); fill(c, theme === 'troll' || theme === 'orc' ? '#f1ecdf' : q[0], c => { c.moveTo(s * 3, -4); c.quadraticCurveTo(s * 13, -18 - f, s * 20, -12 - f); c.lineTo(s * 14, -7 - f); c.lineTo(s * 12, -2); c.lineTo(s * 3, 0); c.closePath(); }); } }
-    if (L > 2) { const w = L > 5 ? 14 : 11; poly(c, q[1], [[-5, -6], [5, -6], [w - sw, 12], [2 - sw, 10], [-5 - sw, 13], [-w - sw, 11]]); poly(c, q[0], [[-5, -6], [1, -6], [-4 - sw, 12], [-w - sw, 11]]); if (L > 5) line(c, '#ffd23f', 1.7, [[-w - sw, 11], [-5 - sw, 13], [2 - sw, 10], [w - sw, 12]]); }
+    const q = colours(way, theme), sw = Math.sin(t * (walk ? 9 : 2.200)) * (walk ? 2.500 : 1), f = Math.sin(t * 3) * 2;
+    if (L > 14) { c.globalAlpha = .16 + .05 * Math.sin(t * 2); poly(c, q[2], [[-17, 13], [-11, -62], [11, -62], [17, 13]]); c.globalAlpha = .2; poly(c, '#fff', [[-9, 13], [-5, -62], [5, -62], [9, 13]]); c.globalAlpha = 1; }
+    if (L > 10) for (let i = 0; i < 5; i++) { const x = -14 + i * 7, k = (t * 1.2 + i * .37) % 1; if (theme === 'troll') { c.globalAlpha = .55; fill(c, i % 2 ? q[0] : '#6fe0b0', c => { c.moveTo(x - 4, 12); c.quadraticCurveTo(x - 7 + sw, -6, x + Math.sin(t * 2 + i) * 4, -24 - i % 2 * 7); c.quadraticCurveTo(x + 7, -6, x + 4, 12); }); } else if (theme === 'medieval') { c.globalAlpha = .6 * (1 - k); line(c, q[2], 2.400, [[x, 10 - k * 24], [x, 1 - k * 26]]); } else if (theme === 'scifi') { c.globalAlpha = .7; poly(c, i % 2 ? q[0] : q[2], [[x - 2.500, 9], [x + 2.500, 9], [x, 20 + Math.sin(t * 20 + i) * 4]]); } else { c.globalAlpha = .8; flame(c, x, 10, .62 + (i % 2) * .2, t + i, [q[1], q[0], q[2]]); } c.globalAlpha = 1; }
+    if (L > 8) {
+      const R = L > 13 ? 16 : 13; c.globalAlpha = .34 + .1 * Math.sin(t * 3); ell(c, q[2], 0, -10, R + 2, R + 2); c.globalAlpha = 1;
+      if (theme === 'scifi') { c.strokeStyle = q[2]; c.lineWidth = 2; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(0, -10, R + 1 + i % 2 * 4, t * (i % 2 ? -1 : 1) + i * 2.1, t * (i % 2 ? -1 : 1) + i * 2.1 + 1.3); c.stroke(); } }
+      else if (theme === 'medieval') { c.strokeStyle = '#ffe9a0'; c.lineWidth = 2.200; c.beginPath(); c.arc(0, -10, R, 0, TAU); c.stroke(); c.lineWidth = 1; c.beginPath(); c.arc(0, -10, R + 4, 0, TAU); c.stroke(); }
+      else for (let i = 0; i < 10; i++) { const a = i * .628 + t * .25, A = Math.cos(a), B = Math.sin(a); if (theme === 'orc') poly(c, i % 2 ? '#ffd23f' : q[2], [[A * R - B * 2.500, -10 + B * R + A * 2.500], [A * (R + 7 + i % 2 * 3), -10 + B * (R + 7 + i % 2 * 3)], [A * R + B * 2.500, -10 + B * R - A * 2.500]]); else line(c, i % 2 ? q[2] : '#efe3c8', 2.200, [[A * R, -10 + B * R], [A * (R + 5), -10 + B * (R + 5)], [A * (R + 5) - B * 3, -10 + B * (R + 5) + A * 3]]); }
+    }
+    if (L > 12) { c.save(); c.translate(0, 5); wings(c, theme, q, -f, .78); c.restore(); } if (L > 7) wings(c, theme, q, f, L > 12 ? 1.120 : .95);
+    if (L > 2) {
+      const w = L > 5 ? 14 : 11, hem = [[w - sw, 12], [2 - sw, 10], [-5 - sw, 13], [-w - sw, 11]];
+      if (theme === 'scifi') { for (let i = 0; i < 4; i++) { c.globalAlpha = .75 - i * .12; poly(c, i % 2 ? q[2] : q[0], [[-5 - i * 2 - sw * i * .25, -5 + i * 4.400], [5 + i * 2 - sw * i * .25, -5 + i * 4.400], [5.500 + i * 2.400 - sw * i * .3, -1.500 + i * 4.400], [-5.500 - i * 2.400 - sw * i * .3, -1.500 + i * 4.400]]); } c.globalAlpha = 1; }
+      else if (theme === 'troll') { poly(c, '#4a3a2c', [[-6, -6], [6, -6], [w - sw, 9], [w - 3 - sw, 13], [w - 6 - sw, 10], [1 - sw, 14], [-4 - sw, 10], [-8 - sw, 14], [-w - sw, 10]]); poly(c, '#7a6048', [[-6, -6], [1, -6], [-3 - sw, 12], [-w - sw, 10]]); line(c, q[0], 2.600, [[-7, 0], [-9 - sw, 9]]); for (let i = -2; i < 3; i++) ell(c, i % 2 ? '#d8cdb8' : '#b9aa90', i * 3.200, -5.500, 3.200, 2.600); }
+      else { poly(c, q[1], [[-5, -6], [5, -6], ...hem]); poly(c, q[0], [[-5, -6], [1, -6], [-4 - sw, 12], [-w - sw, 11]]); if (theme === 'medieval') { poly(c, '#f4f6fa', [[1, -6], [5, -6], [w - sw, 12], [2 - sw, 10]]); ell(c, '#ffd23f', 6 - sw * .5, 4, 2, 2); } if (theme === 'orc' || L > 5) line(c, '#ffd23f', 1.700, [[-w - sw, 11], [-5 - sw, 13], [2 - sw, 10], [w - sw, 12]]); }
+    }
+    const g = WEAR.back; if (!g) return;
+    if (g === 'b_flag') flag(c, -9, -27, q[0], q[2], t, -15, 11);
+    if (g === 'b_sword') { c.save(); c.rotate(-.7); line(c, '#6b4426', 3.400, [[0, -24], [0, -17]]); line(c, '#ffd23f', 3, [[-5, -16], [5, -16]]); poly(c, '#dfe6ec', [[-3, -15], [3, -15], [3, 13], [0, 18], [-3, 13]]); poly(c, '#9fb0bd', [[0, -15], [3, -15], [3, 13], [0, 18]]); c.restore(); }
+    if (g === 'b_wing') for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const a = .8 - i * .45; ell(c, i % 2 ? '#ffe3f1' : '#ffffff', s * (8 + Math.cos(a) * 9), -5 - Math.sin(a) * 9 - f * .6, 9, 3.400, -a * s); }
+    if (g === 'b_shell') { ell(c, '#3f6a2f', -3, 2, 12, 12); ell(c, '#7fb04a', -4, 1, 9.500, 9.500); for (const [x, y] of [[-4, 1], [-9, -3], [1, -3], [-9, 6], [1, 6]]) { c.strokeStyle = '#3f6a2f'; c.lineWidth = 1.300; c.beginPath(); c.arc(x, y, 3.400, 0, TAU); c.stroke(); } }
+    if (g === 'b_lamp') { line(c, '#5b4124', 2.600, [[-7, 8], [-12, -24], [-17, -24]]); c.globalAlpha = .3 + .08 * Math.sin(t * 5); ell(c, '#ffd76a', -17, -17, 13, 13); c.globalAlpha = 1; c.fillStyle = '#3a2618'; c.fillRect(-20.500, -23, 7, 2); c.fillRect(-20.500, -13, 7, 2); ell(c, '#ffe9a0', -17, -17, 3.400, 4); }
   }
   function heroFront(c, L, way, theme, t, cls) {
-    const q = colours(way, theme), gold = L > 5 ? '#ffd23f' : '#dfe6ec', dim = L > 5 ? '#a87a1a' : '#8d98a6';
-    if (L > 1) for (const s of [1, -1]) { ell(c, dim, s * 7, -3.500, 4.600, 3.900); ell(c, gold, s * 7 - .8, -4.300, 3.500, 2.700); if (L > 7) poly(c, gold, [[s * 8, -6], [s * 13, -11], [s * 10.500, -4]]); }
-    if (L > 5) { c.fillStyle = '#ffd23f'; c.fillRect(-7, 2, 14, 2.400); ell(c, '#a87a1a', 0, -.5, 3.500, 3.500); ell(c, q[2], 0, -.8, 2.300, 2.300); }
-    if (L > 4 && !CLASS[cls]) { if (theme === 'troll') for (const s of [1, -1]) poly(c, '#f3ead2', [[s * 5, -14], [s * (11 + L * .3), -17], [s * (12 + L * .35), -23 - L * .3], [s * 7.500, -17.500]]); else if (theme === 'scifi') { for (const s of [1, -1]) poly(c, q[0], [[s * 5, -13], [s * 11, -20], [s * 7.500, -11]]); line(c, q[2], 2, [[0, -16], [-5, -23]]); } else { fill(c, q[1], c => { c.moveTo(2, -15); c.quadraticCurveTo(-2, -28, -13, -21); c.quadraticCurveTo(-7, -19, -5, -13); c.closePath(); }); fill(c, q[0], c => { c.moveTo(1, -15); c.quadraticCurveTo(-3, -25, -11, -21); c.quadraticCurveTo(-5, -18, -3, -14); c.closePath(); }); } }
-    if (L > 8) { poly(c, '#a87a1a', [[-6, -14], [6, -14], [6, -16], [-6, -16]]); poly(c, '#ffd23f', [[-6, -15], [-7.500, -21], [-3, -18], [0, -23], [3, -18], [7.500, -21], [6, -15]]); ell(c, q[0], 0, -17, 1.500, 1.500); }
-    if (L > 9) for (let i = 0; i < 3; i++) { const a = t * 2.200 + i * 2.094, x = Math.cos(a) * 21, y = 3 + Math.sin(a) * 6; c.globalAlpha = .4; ell(c, q[0], x, y, 5, 5); c.globalAlpha = 1; ell(c, q[2], x, y, 2.700, 2.700); }
+    const q = colours(way, theme), gold = L > 5 ? '#ffd23f' : '#dfe6ec', dim = L > 5 ? '#a87a1a' : '#8d98a6', hat = WEAR.hat;
+    if (L > 1) for (const s of [1, -1]) {
+      if (theme === 'troll') { ell(c, '#6b563f', s * 7, -3.200, 4.800, 3.800); ell(c, '#a58c6c', s * 7 - .8, -4, 3.600, 2.600); if (L > 3) poly(c, '#efe3c8', [[s * 6, -6], [s * (11 + L * .2), -10 - L * .3], [s * 10, -4]]); }
+      else if (theme === 'scifi') { c.fillStyle = '#434a70'; c.beginPath(); c.roundRect(s * 7.500 - 4.200, -8, 8.400, 7, 2); c.fill(); c.fillStyle = gold; c.fillRect(s * 7.500 - 3.400, -7.400, 6.800, 2.400); ell(c, q[2], s * 7.500, -3, 1.600, 1.600); }
+      else { ell(c, dim, s * 7, -3.500, 4.600, 3.900); ell(c, gold, s * 7 - .8, -4.300, 3.500, 2.700); if (theme === 'medieval') line(c, q[0], 1.700, [[s * 7 - 3, -2], [s * 7 + 3, -2]]); else if (L > 3) { ell(c, '#a87a1a', s * 8, -4, 1.300, 1.300); } if (L > 7) poly(c, gold, [[s * 8, -6], [s * 13, -11], [s * 10.500, -4]]); }
+    }
+    if (L > 5) { c.fillStyle = theme === 'troll' ? '#efe3c8' : '#ffd23f'; c.fillRect(-7, 2, 14, 2.400); ell(c, '#a87a1a', 0, -.5, 3.500, 3.500); ell(c, q[2], 0, -.8, 2.300, 2.300); }
+    if (L > 4 && !CLASS[cls] && !hat) { if (theme === 'troll') for (const s of [1, -1]) poly(c, '#f3ead2', [[s * 5, -14], [s * (11 + L * .3), -17], [s * (12 + L * .35), -23 - L * .3], [s * 7.500, -17.500]]); else if (theme === 'scifi') { for (const s of [1, -1]) poly(c, q[0], [[s * 5, -13], [s * 11, -20], [s * 7.500, -11]]); line(c, q[2], 2, [[0, -16], [-5, -23]]); } else { fill(c, q[1], c => { c.moveTo(2, -15); c.quadraticCurveTo(-2, -28, -13, -21); c.quadraticCurveTo(-7, -19, -5, -13); c.closePath(); }); fill(c, q[0], c => { c.moveTo(1, -15); c.quadraticCurveTo(-3, -25, -11, -21); c.quadraticCurveTo(-5, -18, -3, -14); c.closePath(); }); } }
+    if (L > 8 && !hat) {
+      if (theme === 'scifi') { c.strokeStyle = q[2]; c.lineWidth = 2; c.beginPath(); c.ellipse(0, -21, 9, 3, 0, 0, TAU); c.stroke(); for (let i = 0; i < 3; i++) { const a = t * 2 + i * 2.1; ell(c, '#fff', Math.cos(a) * 9, -21 + Math.sin(a) * 3, 1.500, 1.500); } }
+      else if (theme === 'troll') { line(c, '#a58c6c', 2.600, [[-7, -15], [7, -15]]); for (const x of [-6, -2, 2, 6]) poly(c, '#efe3c8', [[x - 1.700, -15], [x * 1.200, -23 - (Math.abs(x) < 3 ? 3 : 0)], [x + 1.700, -15]]); ell(c, q[0], 0, -15, 1.800, 1.800); }
+      else { poly(c, '#a87a1a', [[-6, -14], [6, -14], [6, -16], [-6, -16]]); poly(c, '#ffd23f', [[-6, -15], [-7.500, -21], [-3, -18], [0, -23], [3, -18], [7.500, -21], [6, -15]]); ell(c, q[0], 0, -17, 1.500, 1.500); }
+    }
+    if (L > 9) for (let i = 0, n = L > 13 ? 5 : 3; i < n; i++) {
+      const a = t * 2.200 + i * TAU / n, x = Math.cos(a) * 21, y = 3 + Math.sin(a) * 6; c.globalAlpha = .4; ell(c, q[0], x, y, 5, 5); c.globalAlpha = 1;
+      if (theme === 'troll') { poly(c, '#66757a', [[x - 3, y + 3], [x - 2, y - 4], [x + 2, y - 4], [x + 3, y + 3]]); line(c, q[2], 1.300, [[x, y - 3], [x, y + 2]]); } else if (theme === 'scifi') { c.fillStyle = '#c9cfe2'; c.fillRect(x - 3, y - 1.500, 6, 3); ell(c, q[2], x, y, 1.500, 1.500); } else if (theme === 'orc') { ell(c, '#a87a1a', x, y, 3.400, 3.400); ell(c, '#ffd23f', x - .5, y - .5, 2.200, 2.200); } else ell(c, q[2], x, y, 2.700, 2.700);
+    }
+    if (hat) headgear(c, hat, t, q);
+  }
+  // Hatter spilleren har låst opp. Hodet er en kule ved (0, -10)
+  function headgear(c, k, t, q) {
+    if (k === 'h_feather') { ell(c, '#6b4426', 0, -14.500, 7.500, 2.600); fill(c, '#f4f7f3', c => { c.moveTo(-4, -14); c.quadraticCurveTo(-10, -30, -23, -28); c.quadraticCurveTo(-13, -24, -7, -12); c.closePath(); }); line(c, '#e5432a', 1.500, [[-5, -14], [-12, -24], [-21, -28]]); }
+    if (k === 'h_party') { poly(c, '#ff5d8f', [[-6.500, -14], [0, -31], [6.500, -14]]); line(c, '#ffe14d', 2, [[-4.500, -18], [3.500, -21]]); line(c, '#5af4ff', 2, [[-3, -23], [2.500, -25]]); ell(c, '#fff', 0, -31, 2.800, 2.800); }
+    if (k === 'h_flower') { line(c, '#3f8a3a', 3, [[-7, -14], [0, -16], [7, -14]]); [[-7, '#ff7dbd'], [-3.500, '#ffe14d'], [0, '#ffffff'], [3.500, '#c9a8ff'], [7, '#ff8a5a']].forEach(([x, col]) => { const y = -14.500 - (7 - Math.abs(x)) * .25; for (let i = 0; i < 5; i++) ell(c, col, x + Math.cos(i * 1.257) * 1.700, y + Math.sin(i * 1.257) * 1.700, 1.300, 1.300); ell(c, '#d9931b', x, y, .900, .900); }); }
+    if (k === 'h_top') { ell(c, '#15131a', 0, -14.500, 10, 2.800); c.fillStyle = '#26232d'; c.fillRect(-6, -28, 12, 13.500); c.fillStyle = '#3a3645'; c.fillRect(-6, -28, 4, 13.500); ell(c, '#3a3645', 0, -28, 6, 1.800); c.fillStyle = '#c23a4a'; c.fillRect(-6, -18.500, 12, 3); }
+    if (k === 'h_horn') for (const s of [1, -1]) { fill(c, '#d9c79c', c => { c.moveTo(s * 4, -15); c.quadraticCurveTo(s * 17, -14, s * 15, -32); c.quadraticCurveTo(s * 10, -21, s * 3, -18); c.closePath(); }); line(c, '#8a744c', 1.200, [[s * 9, -18], [s * 11, -16]]); }
+    if (k === 'h_halo') { const y = -24 + Math.sin(t * 2) * 1.2; c.globalAlpha = .35; c.strokeStyle = '#fff3a0'; c.lineWidth = 6; c.beginPath(); c.ellipse(0, y, 9, 3.200, 0, 0, TAU); c.stroke(); c.globalAlpha = 1; c.strokeStyle = '#ffd23f'; c.lineWidth = 2.400; c.beginPath(); c.ellipse(0, y, 9, 3.200, 0, 0, TAU); c.stroke(); }
+    if (k === 'h_straw') { ell(c, '#b98a3a', 0, -13.500, 14, 3.600); ell(c, '#e9c46a', -1, -14.200, 12.500, 2.800); fill(c, '#e9c46a', c => { c.moveTo(-6.500, -14); c.quadraticCurveTo(0, -27, 6.500, -14); c.closePath(); }); line(c, '#c23a4a', 2, [[-6, -15.500], [6, -15.500]]); }
+    if (k === 'h_ant') for (const s of [1, -1]) { const w = Math.sin(t * 4 + s) * 1.500; line(c, '#3a2f2a', 1.800, [[s * 2.500, -15], [s * 5, -23], [s * 9 + w, -27]]); ell(c, '#ff5a3d', s * 9 + w, -28, 2.800, 2.800); ell(c, '#ffd0c4', s * 9 + w - .8, -28.800, 1, 1); }
+    if (k === 'h_laurel') for (const s of [1, -1]) for (let i = 0; i < 5; i++) ell(c, i % 2 ? '#e9c93a' : '#b9951f', s * (8 - i * 1.300), -11.500 - i * 1.600, 3, 1.400, s * (-1 + i * .15)); 
+    if (k === 'h_king') { poly(c, '#a87a1a', [[-8, -14], [8, -14], [8, -17], [-8, -17]]); poly(c, '#ffd23f', [[-8, -16], [-10, -27], [-4.500, -21], [0, -30], [4.500, -21], [10, -27], [8, -16]]); for (const [x, y, col] of [[-10, -27, '#ff4a5a'], [0, -30, '#5af4ff'], [10, -27, '#ff4a5a']]) ell(c, col, x, y, 1.900, 1.900); ell(c, '#f4f6fa', 0, -18.500, 2.400, 2.200); }
+  }
+  // Spor etter helten. k går fra 0 til 1 mens sporet blekner
+  function track(c, kind, x, y, k, id, t) {
+    const a = rnd(id) * TAU, w = 1 - k, X = x + Math.cos(a) * 5, Y = y + 8 + Math.sin(a) * 2; c.save(); c.globalAlpha = Math.min(1, w * 1.6); c.translate(X, Y);
+    if (kind === 't_leaf') { c.translate(Math.sin(k * 5 + a) * 6, -k * 5); c.rotate(a + k * 4); ell(c, ['#e07a2a', '#c23a22', '#d9a82a', '#7fae3a'][id % 4], 0, 0, 5, 2.400); line(c, '#6b3f1f', .8, [[-4, 0], [4, 0]]); }
+    else if (kind === 't_bubble') { c.translate(Math.sin(k * 6 + a) * 4, -k * 26); const r = 2 + rnd(id * 3) * 3.400; c.strokeStyle = '#bfefff'; c.lineWidth = 1.200; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); ell(c, '#fff', -r * .35, -r * .4, r * .25, r * .25); }
+    else if (kind === 't_snow') { c.translate(0, -12 + k * 12); c.rotate(a + k * 2); for (let i = 0; i < 3; i++) { c.rotate(1.047); line(c, '#f4fdff', 1.400, [[-4, 0], [4, 0]]); } }
+    else if (kind === 't_star') { c.translate(0, -k * 10); c.rotate(a + k * 3); const r = 5 * w + 1; c.fillStyle = id % 2 ? '#ffe14d' : '#fff8c9'; c.beginPath(); for (let i = 0; i < 10; i++) { const v = i * .628, d = i % 2 ? r * .45 : r; c.lineTo(Math.cos(v) * d, Math.sin(v) * d); } c.fill(); }
+    else if (kind === 't_coin') { c.translate(0, -Math.sin(k * 3) * 9); ell(c, '#d9931b', 0, .8, 3, 3); ell(c, '#ffd23f', 0, 0, 3 * Math.abs(Math.cos(k * 8 + a)) + .6, 3); }
+    else { c.globalAlpha *= .9; c.strokeStyle = '#9f7bff'; c.lineWidth = 1.700; c.beginPath(); const s = id % 3; if (s === 0) { c.moveTo(0, 5); c.lineTo(0, -5); c.lineTo(4, -1); c.moveTo(0, 0); c.lineTo(4, 4); } else if (s === 1) { c.moveTo(-3, 5); c.lineTo(3, -5); c.moveTo(-3, -5); c.lineTo(3, 5); } else { c.moveTo(-3, 5); c.lineTo(-3, -5); c.lineTo(3, 0); c.lineTo(-3, 2); } c.stroke(); }
+    c.restore();
   }
   let ranked = { L: 1, way: '', t: 0 };
-  function hero(c, h, time, theme, max, L = 1, way = '', cls = 'kriger') {
+  function hero(c, h, time, theme, max, L = 1, way = '', cls = 'kriger', look = {}, dyes = {}) {
     const x = h.x * U, y = h.y * U, v = turned(h.aim, time - h.last), sway = h.walk ? Math.sin(time * 12) * .06 : Math.sin(time * 1.4) * .015, breath = h.walk ? 0 : Math.sin(time * 2.4) * .012, hop = h.walk ? Math.abs(Math.sin(time * 12)) * 3 : 0;
-    c.strokeStyle = L > 1 ? colours(way, theme)[2] : '#ffd23f'; c.lineWidth = L > 5 ? 2.800 : 2; c.beginPath(); c.ellipse(x, y + 11, 15 + L * .3, 6 + L * .1, 0, 0, TAU); c.stroke(); const Z = 1.25 + L * .022; ranked = { L, way, theme, t: time };
-    c.save(); c.translate(x + Math.cos(h.aim) * v.kick * 5, y - hop - 3); c.translate(0, 12); c.rotate(sway); c.scale(1 + breath, 1 - breath); c.translate(0, -12); if (!v.kick && !h.walk && time - h.last < 3) v.kick = ease.wind(h.cool); c.scale(Z * v.left, Z); v.aim = v.left > 0 ? h.aim - v.kick * .9 : h.aim + v.kick * .9; const w = { ...v, left: 1, aim: v.left > 0 ? v.aim : Math.PI - v.aim }; heroBack(c, L, way, theme, time, h.walk); if (CLASS[cls]) CLASS[cls](c, w, theme, PAL[cls][theme]); else HEROES[theme](c, w); heroFront(c, L, way, theme, time, cls); c.restore(); ranked = { L: 1 }; life(c, h, max, x, y - 33 - L);
+    c.strokeStyle = L > 1 ? colours(way, theme)[2] : '#ffd23f'; c.lineWidth = L > 5 ? 2.800 : 2; c.beginPath(); c.ellipse(x, y + 11, 15 + L * .3, 6 + L * .1, 0, 0, TAU); c.stroke(); const Z = 1.25 + L * .022; ranked = { L, way, theme, t: time }; WEAR = { ...look, dye: dyes[look.col] };
+    if (L > 11) { const q = colours(way, theme), n = theme === 'scifi' ? 6 : theme === 'medieval' ? 4 : 8; c.save(); c.translate(x, y + 11); c.scale(1, .42); c.rotate(time * .5); c.globalAlpha = .7; c.strokeStyle = q[2]; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 25, 0, TAU); c.stroke(); c.beginPath(); for (let i = 0; i <= n; i++) { const a = i * TAU / n * (theme === 'orc' ? 3 : 1); c.lineTo(Math.cos(a) * 25, Math.sin(a) * 25); } c.stroke(); for (let i = 0; i < n; i++) { const a = i * TAU / n; ell(c, '#fff', Math.cos(a) * 25, Math.sin(a) * 25, 2.200, 2.200); } c.restore(); }
+    c.save(); c.translate(x + Math.cos(h.aim) * v.kick * 5, y - hop - 3); c.translate(0, 12); c.rotate(sway); c.scale(1 + breath, 1 - breath); c.translate(0, -12); if (!v.kick && !h.walk && time - h.last < 3) v.kick = ease.wind(h.cool); c.scale(Z * v.left, Z); v.aim = v.left > 0 ? h.aim - v.kick * .9 : h.aim + v.kick * .9; const w = { ...v, left: 1, aim: v.left > 0 ? v.aim : Math.PI - v.aim }; heroBack(c, L, way, theme, time, h.walk); if (CLASS[cls]) { const P = PAL[cls][theme]; CLASS[cls](c, w, theme, WEAR.dye ? [...WEAR.dye, ...P.slice(2)] : P); } else HEROES[theme](c, w); heroFront(c, L, way, theme, time, cls); c.restore(); ranked = { L: 1 }; WEAR = {}; life(c, h, max, x, y - 33 - L);
   }
   const life = (c, h, max, x, top) => { if (!max || h.hp >= max) return; c.fillStyle = '#1b1a27'; c.fillRect(x - 14, top - 1, 28, 5); c.fillStyle = '#6fdc6a'; c.fillRect(x - 13, top, 26 * Math.max(0, h.hp / max), 3); };
   function soldier(c, u, time, theme) {
-    const v = turned(u.aim || 0, 9), k = time - u.last < .1 ? ease.lunge((time * 2 + u.id * .37) % 1) * 1.6 : 0, q = TEAM[theme]; c.save(); c.translate(u.x * U + Math.cos(u.aim || 0) * k * 2, u.y * U + Math.sin(u.aim || 0) * k * 2); ell(c, 'rgba(12,30,30,.33)', 2, 9, 9, 3.4); c.scale(.82 * v.left, .82);
+    const v = turned(u.aim || 0, 9), k = time - u.last < .1 ? ease.lunge((time * 2 + u.id * .37) % 1) * 1.6 : 0, q = TEAM[theme]; c.save(); c.translate(u.x * U + Math.cos(u.aim || 0) * k * 2, u.y * U + Math.sin(u.aim || 0) * k * 2); ell(c, 'rgba(12,30,30,.33)', 2, 9, 9, 3.4); c.scale((u.big ? 1.05 : .82) * v.left, u.big ? 1.05 : .82);
     person(c, q[0], q[1], { hat: 'kettle', ha: q[2], hb: q[1] }); line(c, theme === 'scifi' ? '#59628a' : '#6b4426', 2.2, [[2 + k * 3, 3], [18 + k * 3, -3]]); poly(c, theme === 'scifi' ? '#5af4ff' : '#e6edea', [[17 + k * 3, -6], [25 + k * 3, -5], [18 + k * 3, 0]]); shield(c, -5, 3, .6, q[0], q[1], '#e4b53c'); c.restore(); life(c, u, 70, u.x * U, u.y * U - 24);
   }
   // Nedslaget som faller. q går fra 0 til 1
@@ -689,23 +782,27 @@
     b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-in'; b.fillStyle = '#fff'; b.fillRect(0, 0, 226, 226); c.globalAlpha = Math.min(.85, a); c.drawImage(buf, 0, 0, 2 * R * k, 2 * R * k, f.x * U - R, f.y * U - R - 14, 2 * R, 2 * R); c.globalAlpha = 1;
   }
   // En fiende som nettopp er slått. k er sekunder siden, svarer false når det er over
-  const FALL = { konge: 2.1, berg: 1.1, ravn: .9, skygge: .9, dele: .35, unge: .5 };
+  const FALL = { konge: 3.4, berg: 1.1, ravn: .9, skygge: .9, dele: .35, unge: .5 };
   function corpse(c, f, k, theme, stone) {
-    const T = FALL[f.type] || .8; if (k >= T || f.under) return false; const x = f.x * U, y = f.y * U, side = f.dx < -.1 ? 1 : -1, g = { ...f, x: 0, y: 0, hp: 1, max: 1, sh: 0, v: 0, jolt: 0, rush: 0, slowT: 0, psnT: 0, stunT: 0, bare: true }, big = f.type === 'konge', out = Math.min(1, (T - k) / .3);
-    c.save(); c.translate(x, y); c.globalAlpha = out;
+    const T = FALL[f.type] || .8; if (k >= T || f.under) return false; const x = f.x * U, y = f.y * U, side = f.dx < -.1 ? 1 : -1, g = { ...f, x: 0, y: 0, hp: 1, max: 1, sh: 0, v: 0, jolt: 0, rush: 0, slowT: 0, psnT: 0, stunT: 0, bare: true }, big = f.type === 'konge', melt = big ? Math.max(0, Math.min(1, (k - 1.35) / 1.9)) : 0, out = big ? Math.pow(1 - melt, 1.3) : Math.min(1, (T - k) / .3);
+    if (big && f.cut) return false; c.save(); c.translate(x, y); c.globalAlpha = out;
     if (stone && theme === 'troll') { for (let i = 0; i < (big ? 14 : 7); i++) { const a = rnd(i + f.id) * TAU, v = (big ? 34 : 17) * (.4 + rnd(i * 3)), q = Math.min(1, k / .5); poly(c, i % 2 ? '#949d99' : '#737c7a', [[0, -4], [4, 0], [2, 4], [-4, 3], [-4, -2]].map(p => [p[0] * (big ? 1.800 : 1) + Math.cos(a) * v * q, p[1] * (big ? 1.800 : 1) + Math.sin(a) * v * .4 * q - Math.sin(q * Math.PI) * 14 + 6])); } }
     else {
       if (f.type === 'ravn') { const q = Math.min(1, k / .6); c.translate(q * 8 * -side, q * q * 20); c.rotate(k * 9 * side); c.scale(1 - q * .25, 1 - q * .25); }
       else if (f.type === 'skygge') { c.translate(Math.sin(k * 9) * 4, -k * 34); c.scale(1 - k * .5, 1 + k * .6); c.globalAlpha = Math.max(0, 1 - k / T) * .8; }
       else if (f.type === 'dele') c.scale(1 + k * 1.500, 1 - k * 1.200);
-      else { const wait = big ? .9 : 0, q = Math.max(0, k - wait), z = Math.min(1, q / (big ? .5 : f.type === 'berg' ? .55 : .3)); if (k < wait) c.translate(Math.sin(k * 46) * 3, 0); else { const hop = big ? 6 : f.type === 'berg' ? 3 : 13; c.translate(z * 7 * side, 11 - Math.sin(z * Math.PI) * hop); c.rotate(z * z * 1.500 * side); c.translate(0, -11); if (z === 1) c.scale(1, 1 - Math.max(0, .12 - (q - .3) * .3)); } }
-      body(c, g, 0, false, theme);
+      else { const wait = big ? .25 : 0, q = Math.max(0, k - wait), z = Math.min(1, q / (big ? .5 : f.type === 'berg' ? .55 : .3)); if (k < wait) c.translate(Math.sin(k * 46) * 3, 0); else { const hop = big ? 6 : f.type === 'berg' ? 3 : 13; c.translate(z * 7 * side, 11 - Math.sin(z * Math.PI) * hop); c.rotate(z * z * 1.500 * side); c.translate(0, -11); if (z === 1) c.scale(1, 1 - Math.max(0, .12 - (q - .3) * .3)); } }
+      if (melt < 1) body(c, g, 0, false, theme);
     }
-    c.restore(); return true;
+    c.restore();
+    // Oppløsningen: gnister og flak løsner fra kroppen der den ligger, og stiger
+    if (melt > 0) { const s = f.mini ? .66 : 1, col = [KCOL[f.boss] || '#ffd23f', '#fff3c4', '#8a7f9a']; c.save(); for (let i = 0; i < 46; i++) { const a = rnd(i + f.id) * .62, n = (melt - a) / .38; if (n <= 0 || n >= 1) continue; const px = (rnd(i * 3 + 1) - .35) * 74 * s * side * -1, py = 12 - rnd(i * 5 + 2) * 30 * s; c.globalAlpha = Math.min(1, (1 - n) * 1.6); const z = (2 + rnd(i * 7) * 3.400) * (1 - n * .6) * s; c.fillStyle = col[i % 3]; c.fillRect(x + px + Math.sin(n * 4 + i) * 7 - z / 2, y + py - n * n * 46 - z / 2, z, z); } c.restore(); }
+    return true;
   }
   function body(c, f, time, held, theme) {
     const x = f.x * U, y = f.y * U, air = f.type === 'ravn', still = held || f.stunT > time;
-    if (f.under) return mound(c, x, y, time, theme);
+    if (f.under) { if (f.type !== 'konge') return mound(c, x, y, time, theme); c.save(); c.translate(x, y); c.scale(1.9, 1.9); mound(c, 0, 0, time, theme); c.restore(); return; }
+    if ((f.mini || f.tiny) && !f.fit) { const q = f.mini ? .66 : .62; c.save(); c.translate(x, y + 11); c.scale(q, q); c.translate(0, -11); body(c, { ...f, x: 0, y: 0, fit: 1 }, time, held, theme); c.restore(); return; }
     if (f.rush) { c.globalAlpha = .35 + Math.sin(time * 14) * .15; ell(c, '#ff3d2a', x, y - 6, 34, 34); c.globalAlpha = 1; }
     if (f.type === 'unge') { const g = { ...f, type: 'smaa', x: 0, y: 0 }; c.save(); c.translate(x, y + 5); c.scale(.66, .66); if (theme === 'scifi') { c.scale(.75, .75); NEW.dele(c, { s: 0, time }, theme); } else body(c, g, time, held, theme); c.restore(); }
     else if (theme === 'troll' && !NEW[f.type]) trollFoe(c, f, time, held);
@@ -713,7 +810,7 @@
       const k = { smaa: .85, varg: .88, ravn: .95, berg: 1.12, konge: 1.7, lege: .88, dele: 1.05, skjold: .95, skygge: .92, grave: .9 }[f.type], t = (f.d || 0) * (f.type === 'varg' ? 7.5 : 9) + f.id;
       const v = { s: Math.sin(t) * 3, r: Math.sin(t) * 5, w: still ? 2 : Math.sin(time * 11 + f.id) * 8, time: still ? 0 : time };
       ell(c, 'rgba(12,16,34,.33)', x + 3, y + (air ? 15 : 12 * k), (air ? 9 : 13) * k, 4.4 * k);
-      c.save(); c.translate(x, y - (air ? 10 - Math.sin(time * 3 + f.id) * 2 : Math.abs(Math.sin(t)) * 1.5)); c.scale(f.dx < -.1 ? -k : k, k); if (NEW[f.type]) { if (held && theme === 'troll') c.filter = 'grayscale(1)'; NEW[f.type](c, v, theme, f); c.filter = 'none'; } else FOE[theme][f.type](c, v); c.restore();
+      c.save(); c.translate(x, y - (air ? 10 - Math.sin(time * 3 + f.id) * 2 : Math.abs(Math.sin(t)) * 1.5)); c.scale(f.dx < -.1 ? -k : k, k); if (NEW[f.type]) { if (held && theme === 'troll') c.filter = 'grayscale(1)'; NEW[f.type](c, v, theme, f); c.filter = 'none'; } else { if (f.boss) regalia(c, f, time, theme, true); FOE[theme][f.type](c, v); if (f.boss) regalia(c, f, time, theme, false); } c.restore();
       if (f.slowT > time) { c.globalAlpha = .75; ell(c, theme === 'medieval' ? '#17151a' : '#9fe6f7', x, y + 12 * k, 12 * k, 3.6 * k); c.globalAlpha = 1; }
     }
   }
@@ -721,12 +818,19 @@
   function marks(c, f, time, held, theme, high) {
     const x = f.x * U, y = f.y * U, top = y - (high || (f.type === 'konge' ? 56 : f.type === 'berg' ? 36 : 29));
     if (f.fireT > time && !f.under) { c.globalAlpha = Math.min(1, (f.fireT - time) * 5) * .9; for (const s of [-1, 1]) flame(c, x + s * 5, y + 7 - (s > 0 ? 4 : 0), .32, time * .6 + f.id + s); c.globalAlpha = 1; }
+    if ((f.type === 'lege' || f.boss === 'heal') && !f.under) { // lett å finne i en stor bølge: grønn ring på bakken og et merke over hodet
+      const R = f.boss ? 34 : 19, p = (time * .7 + f.id * .3) % 1, Y = top - (f.boss ? 20 : 15) + Math.sin(time * 3 + f.id) * 1.5, s = f.boss ? 1.35 : 1; c.strokeStyle = '#4dff8e'; c.lineWidth = 2.800; c.globalAlpha = .95; c.beginPath(); c.ellipse(x, y + 11, R, R * .46, 0, 0, TAU); c.stroke(); c.lineWidth = 2; c.globalAlpha = .7 * (1 - p); c.beginPath(); c.ellipse(x, y + 11, R * (1 + p * .5), R * .46 * (1 + p * .5), 0, 0, TAU); c.stroke(); c.globalAlpha = 1;
+      ell(c, '#0d3a20', x, Y, 9 * s, 9 * s); ell(c, '#35d873', x, Y, 7.400 * s, 7.400 * s); c.fillStyle = '#fff'; c.fillRect(x - 1.600 * s, Y - 5 * s, 3.200 * s, 10 * s); c.fillRect(x - 5 * s, Y - 1.600 * s, 10 * s, 3.200 * s);
+    }
+    if (f.ward > 0 && !f.under) { const k = .35 + .65 * f.ward / f.wardMax; c.globalAlpha = .13 + .1 * k; ell(c, '#6fb8ff', x, y - 16, 33, 39); c.globalAlpha = .5 + .4 * k; c.strokeStyle = '#a9dcff'; c.lineWidth = 1 + 2 * k; c.beginPath(); c.ellipse(x, y - 16, 33, 39, 0, 0, TAU); c.stroke(); c.globalAlpha = .6; c.beginPath(); c.ellipse(x, y - 16, 33 * Math.abs(Math.cos(time)), 39, 0, 0, TAU); c.stroke(); c.globalAlpha = 1; }
+    if (f.boss === 'rage' && f.hp < f.max * .7 && !f.under) { c.globalAlpha = (.12 + .2 * (1 - f.hp / f.max)) * (1 + .3 * Math.sin(time * 9)); ell(c, '#ff2a1a', x, y - 12, 32, 36); c.globalAlpha = 1; } if (f.fastT > time) for (const k of [-5, 1, 7]) line(c, '#ffb08a', 1.600, [[x - (f.dx || 0) * 13 + (f.dy ? k : 0), y - (f.dy || 0) * 13 + (f.dy ? 0 : k - 4)], [x - (f.dx || 0) * 22 + (f.dy ? k : 0), y - (f.dy || 0) * 22 + (f.dy ? 0 : k - 4)]]);
     if (f.psnT > time) for (let i = 0; i < 3; i++) { const q = (time * 1.3 + i * .33 + f.id * .1) % 1; ell(c, '#a6e63c', x - 7 + i * 7, y - 6 - q * 18, 2.6 * (1 - q) + .4, 2.6 * (1 - q) + .4); }
     if (f.stunT > time || held && theme !== 'troll') for (let i = 0; i < 3; i++) { const a = time * 5 + i * 2.1; ell(c, '#ffe58a', x + Math.cos(a) * 10, top + 2 + Math.sin(a) * 3, 2, 2); }
     if (f.plain) return; // bilde i menyene
     if (f.sh > 0) { const k = Math.min(1, f.sh / 8); c.fillStyle = '#1b1a27'; c.fillRect(x - 12, top - 6, 24, 4); c.fillStyle = '#7cc8ff'; c.fillRect(x - 11, top - 5, 22 * k, 2); }
     if (f.under) return;
-    if (f.hp < f.max) { const w = f.type === 'konge' ? 46 : 22; c.fillStyle = '#1b1a27'; c.fillRect(x - w / 2 - 1, top - 1, w + 2, 5); c.fillStyle = f.hp / f.max > .4 ? '#f4d13d' : '#ef5a35'; c.fillRect(x - w / 2, top, w * Math.max(0, f.hp / f.max), 3); }
+    if (f.ward > 0) { c.fillStyle = '#1b1a27'; c.fillRect(x - 24, top - 7, 48, 5); c.fillStyle = '#7cc8ff'; c.fillRect(x - 23, top - 6, 46 * f.ward / f.wardMax, 3); }
+    if (f.hp < f.max) { const w = f.mini ? 30 : f.type === 'konge' ? 46 : f.tiny ? 14 : 22; c.fillStyle = '#1b1a27'; c.fillRect(x - w / 2 - 1, top - 1, w + 2, 5); c.fillStyle = f.hp / f.max > .4 ? '#f4d13d' : '#ef5a35'; c.fillRect(x - w / 2, top, w * Math.max(0, f.hp / f.max), 3); }
   }
 
   function shot(c, p, time, theme = 'troll') {
@@ -745,9 +849,10 @@
   const OILS = ['#6e3206', '#e07c14', '#ffd58a'];
   const oilAt = (o, i, time, back = 0) => { const n = i * .07, k = Math.max(0, Math.min(1, ((time - o.t0) / (o.t - o.t0) - n) / (1 - n) - back)), [x, y] = o.pts[i]; return [o.x + (x - o.x) * k, o.y + (y - o.y) * k, .85 * (1 - k) + Math.sin(k * Math.PI) * .75, k]; };
   // Bålet i trolltemaet kaster ild. Fargene er mørk, glød, lys og kjerne, og hot er hvitgløden, med blå flammer som på selve tårnet
-  const EMBERS = [['#c23a10', '#ff8a1f', '#ffe08a'], ['#e8641c', '#5fb0ff', '#ffffff']];
+  const EMBERS = [['#c23a10', '#ff8a1f', '#ffe08a'], ['#e8641c', '#5fb0ff', '#ffffff'], ['#d81b60', '#ff5d8f', '#fff0b0'], ['#2f6df0', '#5af4ff', '#ffffff']];
+  const heat = q => (q.k === 'laser' ? 2 : 0) + (q.hot ? 1 : 0); // laseren i sci-fi brenner rosa, eller blått med spesialisering b
   // Den brennende bakken: brede sprekker med lava, glør mellom dem, og flammer og gnister som slår opp. Felles for begge tegnestilene
-  const LAVA = [['#b8300c', '#ff7a1a', '#ffd873'], ['#d8481a', '#ffb347', '#ffffff']], FLAMES = [[.04, .02, .74], [-.62, -.1, .4], [.62, .14, .44], [.34, -.56, .34], [-.38, .56, .44], [-.28, -.58, .3], [.32, .66, .36]], maze = new WeakMap();
+  const LAVA = [['#b8300c', '#ff7a1a', '#ffd873'], ['#d8481a', '#ffb347', '#ffffff'], ['#a0134f', '#ff4f9a', '#ffe3c4'], ['#1f4fc4', '#4fd8ff', '#ffffff']], FLAMES = [[.04, .02, .74], [-.62, -.1, .4], [.62, .14, .44], [.34, -.56, .34], [-.38, .56, .44], [-.28, -.58, .3], [.32, .66, .36]], maze = new WeakMap();
   // Sprekkene i ett felt: [x1, y1, x2, y2, bredde først, bredde sist, start, slutt], der start og slutt er avstanden fra midten langs sprekken
   function cracks(q) {
     let l = maze.get(q); if (l) return l; l = []; const R = i => rnd(q.id % 977 + i * 1.7), F = [0, .22, .48, .74, 1], W = [1, .8, .56, .34, 0];
@@ -773,8 +878,24 @@
     for (const [a, b, X, Y, w, n] of opened(q, v.reach)) { if (i === 2 && w < .5) continue; const dx = X - a, dy = Y - b, L = Math.hypot(dx, dy) || 1, u = -dy / L, m = dx / L, A = K * w, B = Math.max(.25, K * n), P = (p, q, d) => [p * r + u * d, (q * r + m * d) * .74]; c.moveTo(...P(a, b, A)); c.lineTo(...P(X, Y, B)); c.lineTo(...P(X, Y, -B)); c.lineTo(...P(a, b, -A)); c.closePath(); if (B > .5) { c.moveTo(X * r + B, Y * r * .74); c.ellipse(X * r, Y * r * .74, B, B * .74, 0, 0, TAU, true); } }
     c.moveTo(K * 1.7, 0); c.ellipse(0, 0, K * 1.7, K * 1.25, 0, 0, TAU, true); if (done) { const o = had && had.r === r ? had : { r }; o[i] = c; outline.set(q, o); } return c;
   }
-  function field(c, q, time, rich = true) {
-    const x = q.x * U, y = q.y * U + 3, v = fieldAt(q, time), r = q.r * U, h = EMBERS[q.hot ? 1 : 0], lava = LAVA[q.hot ? 1 : 0]; if (v.age < 0 || v.base <= 0) return; c.save();
+  // Feltene fra bremsetårnet: is, rim, kjølegass eller tjære etter temaet
+  const CHILL = { troll: ['#5fa9c6', '#a9dcee', '#eafaff'], orc: ['#6fb4d8', '#bfe6f5', '#ffffff'], scifi: ['#1f86b8', '#5adcf5', '#d9fbff'], medieval: ['#0f0d11', '#2b272f', '#7d7784'] };
+  function pool(c, q, time, theme, rich) {
+    const age = time - q.t0, left = q.end - time; if (age < 0 || left <= 0) return; const k = ease.pop(Math.min(1, age * 3)), out = Math.min(1, left / .6), r = q.r * U * k, x = q.x * U, y = q.y * U + 4, [a, b, l] = CHILL[theme], id = q.id % 977, tar = theme === 'medieval';
+    const blob = (m, col, al, dx = 0, dy = 0) => { c.globalAlpha = al * out; c.fillStyle = col; c.beginPath(); for (let i = 0; i <= 16; i++) { const v = i * .3927, d = r * m * (.9 + rnd(id + (i % 16) * 3) * .2 + (tar ? Math.sin(time * 1.6 + i * 2) * .02 : 0)); c.lineTo(x + dx + Math.cos(v) * d, y + dy + Math.sin(v) * d * .74); } c.fill(); };
+    c.save(); blob(1.06, a, tar ? .9 : .6); blob(.94, b, tar ? .95 : .62); blob(.62, l, tar ? .12 : .42, -r * .08, -r * .07);
+    if (tar) { for (let i = 0; i < 5; i++) { const n = (time * .55 + rnd(id + i * 7)) % 1, v = i * 2.4 + id, d = r * (.2 + .55 * rnd(id + i)), w = Math.sin(n * Math.PI) * 4.2; c.globalAlpha = .9 * out; ell(c, '#3d3843', x + Math.cos(v) * d, y + Math.sin(v) * d * .7, w, w * .8); ell(c, l, x + Math.cos(v) * d - 1, y + Math.sin(v) * d * .7 - 1.2, w * .3, w * .25); } c.globalAlpha = .5 * out; ell(c, l, x - r * .35, y - r * .3, r * .22, r * .07, -.3); }
+    else {
+      c.globalAlpha = .85 * out; c.strokeStyle = l; c.lineWidth = 1.3; for (let i = 0; i < 6; i++) { const v = i * 1.047 + rnd(id + i) * .6, d = r * .84, mx = Math.cos(v) * d * .5 + Math.cos(v + 1.6) * 4, my = (Math.sin(v) * d * .5 + Math.sin(v + 1.6) * 4) * .74; c.beginPath(); c.moveTo(x, y); c.lineTo(x + mx, y + my); c.lineTo(x + Math.cos(v) * d, y + Math.sin(v) * d * .74); c.stroke(); }
+      if (theme === 'scifi') { c.globalAlpha = (.35 + .25 * Math.sin(time * 4)) * out; c.strokeStyle = '#ffffff'; c.lineWidth = 1.6; c.beginPath(); for (let i = 0; i <= 6; i++) { const v = i * 1.047; c.lineTo(x + Math.cos(v) * r * .72, y + Math.sin(v) * r * .72 * .74); } c.stroke(); }
+      else for (let i = 0; i < (rich ? 7 : 4); i++) { const v = i * .9 + rnd(id + i), d = r * .88, X = x + Math.cos(v) * d, Y = y + Math.sin(v) * d * .74, h = (6 + rnd(id + i * 5) * 7) * k; c.globalAlpha = .95 * out; poly(c, a, [[X - 3, Y], [X + Math.cos(v) * 3, Y - h], [X + 3, Y]]); poly(c, '#fff', [[X - 3, Y], [X + Math.cos(v) * 3, Y - h], [X - .3, Y]]); }
+      if (rich) for (let i = 0; i < 4; i++) { const n = (time * .45 + i * .25 + rnd(id)) % 1, v = i * 1.7 + id; c.globalAlpha = .3 * Math.sin(n * Math.PI) * out; ell(c, '#ffffff', x + Math.cos(v) * r * .5 + n * 5, y + Math.sin(v) * r * .34 - n * 15, 6 + n * 5, 3.400 + n * 2); }
+    }
+    c.restore();
+  }
+  function field(c, q, time, rich = true, theme = 'troll') {
+    if (q.k === 'cold') return pool(c, q, time, theme, rich);
+    const x = q.x * U, y = q.y * U + 3, v = fieldAt(q, time), r = q.r * U, h = EMBERS[heat(q)], lava = LAVA[heat(q)]; if (v.age < 0 || v.base <= 0) return; c.save();
     const g = .35 + .65 * v.reach; for (const [col, k, al] of [['#3a2a20', 1.04, .5], ['#1c1413', .88, .72]]) { c.globalAlpha = v.base * al; c.fillStyle = col; c.beginPath(); for (let i = 0; i < 14; i++) { const a = i * .4488, d = r * g * k * (.9 + rnd(q.id % 977 + i * 3) * .2); c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d * .74); } c.fill(); }
     c.globalAlpha = v.base * v.glow * .42; ell(c, lava[0], x, y, r * .8 * v.reach, r * .58 * v.reach); ell(c, lava[1], x, y, r * .42 * v.reach, r * .3 * v.reach);
     c.globalAlpha = v.base * v.glow; for (let i = 0; i < 9; i++) { const a = i * 2.4 + q.id, d = r * (.3 + .6 * rnd(q.id % 977 + i)) * v.reach; ell(c, lava[1 + i % 2], x + Math.cos(a) * d, y + Math.sin(a) * d * .74, 1.1, .8); }
@@ -784,18 +905,29 @@
   }
   // Gnistene som spruter fra midten. Tegnes oppå i begge tegnestilene
   function fumes(c, q, time, rich) {
-    const v = fieldAt(q, time), x = q.x * U, y = q.y * U + 3, r = q.r * U; if (v.age < 0) return; c.save();
+    if (q.k === 'cold') return; const v = fieldAt(q, time), x = q.x * U, y = q.y * U + 3, r = q.r * U; if (v.age < 0) return; c.save();
     const n = rich ? 11 : 4, round = Math.floor((v.age - .05) / .8), k = ((v.age - .05) / .8 - round) * 1.25; if (v.age > .05 && k < 1 && v.glow > .3) { c.strokeStyle = q.hot ? '#ffffff' : '#ffc04a'; c.lineCap = 'round'; c.lineWidth = 1.3 * (1 - k) + .5; c.globalAlpha = Math.min(1, (1 - k) * 2); c.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * TAU + round + q.id, d = r * (.35 + rnd(q.id % 977 + i + round * 9) * .75), at = k => [x + Math.cos(a) * d * k, y + Math.sin(a) * d * k * .5 - Math.sin(Math.min(1, k) * 2.6) * r * (.7 + rnd(i + round) * .5)]; c.moveTo(...at(k)); c.lineTo(...at(Math.max(0, k - .09))); } c.stroke(); }
     c.restore();
   }
   function lump(c, o, time) {
-    const h = EMBERS[o.hot ? 1 : 0]; o.pts.forEach((_, i) => {
+    const h = EMBERS[heat(o)]; o.pts.forEach((_, i) => {
       const [x, y, z, k] = oilAt(o, i, time); if (!k) return; const X = x * U, Y = (y - z) * U; ell(c, 'rgba(30,14,4,.3)', X, y * U + 3, 6 - z * 2, 3 - z);
       for (let j = 4; j > 0; j--) { const [a, b, e, q] = oilAt(o, i, time, j * .06); if (!q) continue; c.globalAlpha = .75 - j * .13; ell(c, h[j > 2 ? 0 : 1], a * U, (b - e) * U - j * .6, 6 - j, 6 - j); } c.globalAlpha = 1;
       ell(c, '#4a1d10', X, Y, 6.4, 5.8); ell(c, h[0], X, Y - .4, 5.6, 5); ell(c, h[1], X - .6, Y - 1.2, 3.8, 3.2); ell(c, h[2], X - 1.2, Y - 1.8, 1.7, 1.4);
     });
   }
-  function oil(c, o, time) {
+  // Laserstrålen: lader, og brenner seg så bortover bakken til punktet der feltet tennes. high er høyden på munningen
+  function beam(c, o, time, high = .62) {
+    const k = Math.min(1, (time - o.t0) / (o.t - o.t0)), h = EMBERS[heat(o)], X = o.x * U, Y = (o.y - high) * U, on = Math.min(1, Math.max(0, (k - .18) / .2)); if (k < 0) return; c.save(); c.globalAlpha = Math.min(1, k * 4) * .8; ell(c, h[1], X, Y, 5 + 6 * k, 5 + 6 * k); c.globalAlpha = 1; ell(c, h[2], X, Y, 2 + 3 * k, 2 + 3 * k);
+    if (on) for (const [x, y] of o.pts) { const a = Math.atan2(y - o.y, x - o.x) + 1.57, s = (1 - k) * .55 * U, tx = x * U + Math.cos(a) * s, ty = y * U + 3 + Math.sin(a) * s * .74, w = on * (1 + .15 * Math.sin(time * 90)); c.globalAlpha = .28; line(c, h[0], 15 * w, [[X, Y], [tx, ty]]); c.globalAlpha = .75; line(c, h[1], 7 * w, [[X, Y], [tx, ty]]); c.globalAlpha = 1; line(c, '#ffffff', 2.600 * w, [[X, Y], [tx, ty]]); c.globalAlpha = .5; ell(c, h[1], tx, ty, 15 * w, 10 * w); c.globalAlpha = 1; ell(c, h[2], tx, ty, 7 * w, 5 * w); for (let i = 0; i < 4; i++) { const v = time * 40 + i * 1.57, d = 9 + 7 * rnd(Math.floor(time * 40) + i); line(c, h[2], 1.500, [[tx, ty], [tx + Math.cos(v) * d, ty - Math.abs(Math.sin(v)) * d]]); } }
+    c.restore();
+  }
+  // Bremsetårnets kast: en klump som løser seg opp der den lander
+  function gob(c, o, time, theme) {
+    const [a, b, l] = CHILL[theme]; o.pts.forEach((_, i) => { const [x, y, z, k] = oilAt(o, i, time); if (!k) return; ell(c, 'rgba(12,24,34,.28)', x * U, y * U + 3, 6 - z * 2, 3 - z); for (let j = 4; j > 0; j--) { const [A, B, e, q] = oilAt(o, i, time, j * .06); if (!q) continue; c.globalAlpha = .7 - j * .13; ell(c, j % 2 ? b : l, A * U, (B - e) * U - j * .5, 5.500 - j * .8, 5.500 - j * .8); } c.globalAlpha = 1; const X = x * U, Y = (y - z) * U; ell(c, a, X, Y, 6.800, 6.200); ell(c, b, X - .6, Y - .8, 5.200, 4.600); ell(c, l, X - 1.800, Y - 2.200, 2.200, 1.700); });
+  }
+  function oil(c, o, time, theme = 'troll') {
+    if (o.k === 'cold') return gob(c, o, time, theme); if (o.k === 'laser') return beam(c, o, time);
     if (o.k === 'fire') return lump(c, o, time);
     o.pts.forEach((_, i) => {
       const [x, y, z, k] = oilAt(o, i, time); if (!k) return; const X = x * U, Y = (y - z) * U, s = 1 - i * .08; ell(c, 'rgba(30,14,4,.3)', X, y * U + 3, 6 - z * 2, 3 - z);
@@ -809,7 +941,15 @@
     const [a, b, l, T] = SPLAT[q.k]; if (age >= T) return false; const g = ease.pop(age * 1.8) * q.r, out = Math.min(1, (T - age) / (T * .5)), x = q.x * U, y = q.y * U + 4; c.save(); c.globalAlpha = out * (q.k === 'crack' ? .4 : .85);
     for (let i = 0; i < 6; i++) { const v = i * 1.047 + q.id, d = g * (.75 + rnd(q.id + i) * .5); ell(c, a, x + Math.cos(v) * d, y + Math.sin(v) * d * .5, g * .34, g * .2); } ell(c, a, x, y, g, g * .55); ell(c, b, x, y - .6, g * .78, g * .4); if (q.k !== 'crack') ell(c, l, x - g * .25, y - g * .14, g * .2, g * .09); c.restore(); return true;
   }
+  // Strømmen mellom lyntårn som er lenket sammen. high: hvor høyt over bakken toppene er
+  const SPARK = { troll: ['#e0a81a', '#fff3a0'], orc: ['#3f8fe8', '#d4ecff'], medieval: ['#d9c26a', '#ffffff'], scifi: ['#25d4e0', '#eaffff'] };
+  function arcs(c, pairs, time, theme, high = .72) {
+    const [a, b] = SPARK[theme], n = Math.floor(time * 11); c.save(); c.lineJoin = 'round';
+    pairs.forEach(([p, q], j) => { const x = p.x * U, y = (p.y - high) * U, X = q.x * U, Y = (q.y - high) * U, L = Math.hypot(X - x, Y - y), s = Math.max(4, Math.round(L / 13)), pts = []; for (let i = 0; i <= s; i++) { const k = i / s, w = i && i < s ? 1 : 0, sag = Math.sin(k * Math.PI) * L * .06; pts.push([x + (X - x) * k + (rnd(n * 7 + i * 3 + j * 11) - .5) * 10 * w, y + (Y - y) * k + sag + (rnd(n * 5 + i * 13 + j * 7) - .5) * 10 * w]); }
+      c.globalAlpha = .3; line(c, a, 7, pts); c.globalAlpha = .9; line(c, a, 2.800, pts); c.globalAlpha = 1; line(c, b, 1.200, pts); const k = (time * .9 + j * .37) % 1; ell(c, b, x + (X - x) * k, y + (Y - y) * k + Math.sin(k * Math.PI) * L * .06, 2.600, 2.600); });
+    c.restore();
+  }
   // Lerretene som er tegnet på forhånd, lages på nytt. Android kan tømme dem mens appen ligger i bakgrunnen
   const renew = () => { puffy = buf = null; };
-  root.TowerArt = { ease, EMBERS, LAVA, FLAMES, fieldAt, opened, field, fumes, oil, oilAt, OILS, splat, SPLAT, renew, SKY, LIT, torches, shade, weather, ripples, treesOf, sway, smoke, shadows, corpse, flame, FALL, colours, set juice(q) { JUICE = q; }, set grow(q) { GROW = q; }, get grow() { return GROW; }, U, LAND, land, tower, foe, marks, shot, life, hero, soldier, helper, gun, trap, wall, boulder, signs, PAL, falling, ell, line, poly };
+  root.TowerArt = { ease, EMBERS, LAVA, FLAMES, fieldAt, opened, field, fumes, oil, oilAt, CHILL, pool, beam, heat, arcs, track, regalia, KCOL, OILS, splat, SPLAT, renew, SKY, LIT, torches, shade, weather, ripples, treesOf, sway, smoke, shadows, corpse, flame, FALL, colours, set juice(q) { JUICE = q; }, set grow(q) { GROW = q; }, get grow() { return GROW; }, U, LAND, land, tower, foe, marks, shot, life, hero, soldier, helper, gun, trap, wall, boulder, signs, PAL, falling, ell, line, poly };
 })(self);

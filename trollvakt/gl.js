@@ -58,7 +58,7 @@
   const rgb = {}; const col = h => rgb[h] || (rgb[h] = [0, 1, 2].map(i => Math.pow(parseInt(h.length === 4 ? h[i + 1] + h[i + 1] : h.slice(1 + i * 2, 3 + i * 2), 16) / 255, 2.2)));
   class Pen {
     constructor() { this.b = {}; for (const n of NAMES) this.b[n] = { d: new Float32Array(F * 32), n: 0 }; this.reset(); }
-    reset() { for (const n of NAMES) this.b[n].n = 0; this.m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; this.st = []; this.tint = null; this.glow = 0; this.wind = 0; }
+    reset() { for (const n of NAMES) this.b[n].n = 0; this.m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; this.st = []; this.tint = null; this.glow = 0; this.wind = 0; this.melt = 0; }
     // flytt, drei (z, så y, så x) og skaler alt som tegnes fram til pop()
     push(x = 0, y = 0, z = 0, rz = 0, ry = 0, rx = 0, s = 1) { this.st.push(this.m); this.m = this.mul(this.m, x, y, z, rz, ry, rx, s, s, s); return this; }
     pop() { this.m = this.st.pop(); return this; }
@@ -75,7 +75,7 @@
       const b = this.b[shape]; if ((b.n + 1) * F > b.d.length) { const d = new Float32Array(b.d.length * 2); d.set(b.d); b.d = d; }
       const o = b.n++ * F, d = b.d, c = col(color), t = this.tint; d.set(m, o);
       for (let i = 0; i < 3; i++) d[o + 12 + i] = t ? c[i] + ((t.c ? t.c[i] : (c[0] + c[1] + c[2]) / 3 * .8 + .1) - c[i]) * t.k : c[i];
-      d[o + 15] = t && t.k > .8 ? 0 : e; d[o + 16] = g; d[o + 17] = this.wind; if (this.glow) for (let i = 12; i < 15; i++) d[o + i] += this.glow;
+      d[o + 15] = this.melt ? -this.melt : t && t.k > .8 ? 0 : e; d[o + 16] = g; d[o + 17] = this.wind; if (this.glow) for (let i = 12; i < 15; i++) d[o + i] += this.glow;
     }
     add(shape, x, y, z, sx, sy, sz, color, o) { o = o || 0; this.put(shape, this.mul(this.m, x, y, z, o.rz || 0, o.ry || 0, o.rx || 0, sx, sy, sz), color, o.e || 0, o.g || 0); return this; }
     // stang mellom to punkter: armer, bein, spyd
@@ -99,9 +99,9 @@ float shade(vec3 w){vec3 q=(sun*vec4(w,1.)).xyz*.5+.5;if(q.x<0.||q.x>1.||q.y<0.|
 vec3 tone(vec3 c){c=c*1.06;c=c/(1.+c*.22);return pow(c,vec3(.4545));}\n`;
   const PROG = {
     model: [HEAD + INST + VIEW + `out vec3 W,N;out vec4 C;out float G;void main(){W=place();vec3 x=vec3(a.x,b.x,c.x),y=vec3(a.y,b.y,c.y),z=vec3(a.z,b.z,c.z);N=x*n.x/dot(x,x)+y*n.y/dot(y,y)+z*n.z/dot(z,z);C=col;G=mt.x;gl_Position=view(W);}`,
-      HEAD + LIGHT + `in vec3 W,N;in vec4 C;in float G;out vec4 o;void main(){vec3 n=normalize(N),v=normalize(vec3(0.,${CE.toFixed(5)},${SE.toFixed(5)}));float s=shade(W+n*.03),d=max(dot(n,ld),0.)*s;vec3 h=normalize(ld+v);
+      HEAD + LIGHT + `in vec3 W,N;in vec4 C;in float G;out vec4 o;void main(){float E=max(C.a,0.),B=0.;if(C.a<0.){vec3 q=floor(W*26.);float r=fract(sin(dot(q,vec3(12.99,78.23,37.72)))*43758.5),k=-C.a*1.15;if(r<k)discard;B=1.-smoothstep(0.,.14,r-k);}vec3 n=normalize(N),v=normalize(vec3(0.,${CE.toFixed(5)},${SE.toFixed(5)}));float s=shade(W+n*.03),d=max(dot(n,ld),0.)*s;vec3 h=normalize(ld+v);
 float sp=pow(max(dot(n,h),0.),mix(12.,70.,G))*mix(.06,1.1,G)*s,rim=pow(1.-max(dot(n,v),0.),3.)*.35;vec3 amb=mix(gnd,sky,n.z*.5+.5)*(.72+.28*smoothstep(0.,.5,W.z));
-vec3 c=C.rgb*(amb+lc*d)+lc*sp+C.rgb*sky*rim;c=mix(c,C.rgb*1.9+.05,C.a);o=vec4(tone(c),1.);}`],
+vec3 c=C.rgb*(amb+lc*d)+lc*sp+C.rgb*sky*rim;c=mix(c,C.rgb*1.9+.05,E);c=mix(c,vec3(2.4,1.5,.55),B);o=vec4(tone(c),1.);}`],
     depth: [HEAD + INST + `uniform mat4 sun;void main(){gl_Position=sun*vec4(place(),1.);}`, HEAD + 'void main(){}'],
     ground: [HEAD + VIEW + `layout(location=0) in vec2 p;uniform vec4 box;out vec3 W;out vec2 T;void main(){T=p;vec2 q=mix(box.xy,box.zw,p);W=vec3(q.x,q.y/SE,0.);gl_Position=view(W);gl_Position.z=.999;}`,
       HEAD + LIGHT + `in vec3 W;in vec2 T;uniform sampler2D img,wet;uniform float time;uniform vec3 deep;out vec4 o;void main(){vec3 c=pow(texture(img,T).rgb,vec3(2.2));float w=texture(wet,T).r,s=shade(W);
