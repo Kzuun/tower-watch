@@ -3,6 +3,7 @@
 Lett tower defence uten avhengigheter og uten bildefiler. Åpne `index.html` i en nettleser.
 
 - `engine.js`: regler, tall, bølger og baner. Bruker ikke skjermen, og kan kjøres i Node.
+- `feats.js`: achievements, utstyr til heltene og opplåsing med medaljer. Bare data og regning, uten DOM.
 - `text.js`: all tekst på engelsk og norsk, og navnene i hvert tema.
 - `art.js`: alle tegninger for de fire temaene, laget med kode.
 - `view.js` og `style.css`: skjerm, trykk, menyer, lyd og lagring.
@@ -15,17 +16,29 @@ Temaene deler regler. Et nytt tema trenger navn i `text.js`, tegninger i `art.js
 
 ## Progresjon
 
-Femti brett låses opp etter tur. De første skal kunne klares uten oppgraderinger, og så stiger det jevnt. Hver slått bølge gir XP, også når spilleren taper, og de brukes på oppgraderinger. I koden og lagringen heter XP fortsatt `gems`. Spillet skal ikke ha noe som minner om kjøp i app, så unngå edelstener, mynter for ekte penger og ordet «kjøp» i teksten. Brett, priser og virkninger står i `engine.js` (`MAPS`, `TECH`, `gemsFor`), tekstene i `text.js`. `node sim.js` spiller hele kampanjen med en robot som kjøper det billigste, og `node sim.js first` viser hvor langt man kommer på brett 1 uten oppgraderinger.
+Femti brett låses opp etter tur. De første skal kunne klares uten oppgraderinger, og så stiger det jevnt. Hver slått bølge gir medaljer, også når spilleren taper, og de brukes på oppgraderinger i treet, utstyr og bonusbrett. XP er bare for heltene. I koden og lagringen heter medaljene fortsatt `gems`, og før versjon 25 het de XP i spillet. Spillet skal ikke ha noe som minner om kjøp i app, så unngå edelstener, mynter for ekte penger og ordet «kjøp» i teksten. Brett, priser og virkninger står i `engine.js` (`MAPS`, `TECH`, `gemsFor`), tekstene i `text.js`. `node sim.js` spiller hele kampanjen med en robot som kjøper det billigste, og `node sim.js first` viser hvor langt man kommer på brett 1 uten oppgraderinger.
 
 ### Nye brett
 
-Legg nye brett sist i `MAPS`, med preg i `MOOD`, vær i `SKY` (`art.js`) og navn i alle temaer og språk i `text.js`. Flytt aldri rekkefølgen, for framgangen bruker den. `hp` kan ikke sammenlignes direkte mellom brett: korte veier og flere innganger er vanskeligere. Etter brett 16 stiger XP-en roligere, og gruppa `legend` ytterst i treet (`might`, `valor`, `swift`, ti trinn hver) er laget for å vare gjennom de siste brettene.
+Legg nye brett sist i `MAPS`, med preg i `MOOD`, vær i `SKY` (`art.js`) og navn i alle temaer og språk i `text.js`. Flytt aldri rekkefølgen, for framgangen bruker den. `hp` kan ikke sammenlignes direkte mellom brett: korte veier og flere innganger er vanskeligere. Fra brett 8 stiger medaljene roligere, og enda litt roligere etter brett 16 (`far`). Uendelig modus gir mindre og mindre (`endless`). Gruppa `legend` ytterst i treet (`might`, `valor`, `swift`, ti trinn hver) er laget for å vare gjennom de siste brettene.
 
 En lammet fiende tåler den neste lammelsen en stund (`firm`), og en fiende som har brukt mye lengre tid enn veien tar, lar seg gradvis ikke bremse (`patience`). Uten det kunne tårnene låse fiender fast for alltid.
 
 ### Runde to
 
 Når brett 50 er klart, åpnes runde to: de samme brettene med seigere fiender (`hp2` i `MAPS`) og XP som fortsetter der brett 50 slapp (`far`). Den åpnet etter brett 16 før versjon 15. Det spilleren hadde klart i runde to da, ligger fortsatt i framgangen, og et påbegynt spill beholder styrken sin (`OLD2`, `s.tough`). I framgangen heter de `dalen#2` osv. (`keyOf`). `node sim.js 2` spiller begge rundene.
+
+### Bonusbrett
+
+`BONUS` i `engine.js` har åtte brett utenfor de femti, med egne regler (`rule`): `rush` (mye gull), `ants` (bittesmå fiender), `solo` (bare helten), `boss` (bare sjefer) og `dark` (tårn ser bare det som er opplyst). De låses opp med medaljer når spilleren har nådd brettet i `open`. Den første seieren gir utstyr som ikke finnes andre steder (`won` i `GEAR` i `feats.js`). De gir få medaljer, og teller ikke med i de femti. Navn og tekst: `bonuses` i `text.js`.
+
+### Achievements og utstyr
+
+`LIST` i `feats.js` er achievements. `event` teller det som skjer i kampen, og `check` merker det som er nådd. Alt ligger i `prog.ach` (`got` og `n`). Utstyret ligger i `prog.own`, og det heltene har på, i `prog.look`. Utstyr er bare pynt, har faste priser og skal aldri gjøre noen sterkere. Tegningene er `headgear`, `track` og `WEAR` i `art.js`, og `hero` i `models.js`.
+
+### Oppgraderinger midt i kampen
+
+Knappen «Upgrades» på pauselinja og i pausemenyen åpner treet over kampen (`visit` i `view.js`). Når spilleren går tilbake, lages kampen på nytt fra `retool` i `engine.js` med det som er kjøpt, og står fortsatt på pause (`toGame`).
 
 ### Lagring
 
@@ -40,20 +53,24 @@ Framgangen lagres på enheten. En app kan i tillegg lagre den et eget sted med v
 - `waves`: egne bølger for hvert brett (`MOOD`: preg, sjefens evne og rekkefølgen av fiender)
 - `foes`: lege, dele, skjold, skygge og grave. Av: byttes ut med vanlige fiender
 - `bosses`: sjefer som roper på hjelp, lammer tårn eller løper
+- `kings`: flere slags sjefer (`KINGS` sier fra hvilket brett, `kingOf` velger). `ward` har skjold, `dig` graver seg ned, `rage` blir raskere, `twin` deler seg i to og `heal` helbreder i svake pulser. Navnene er `KINGS` i `text.js`, utseendet er `regalia`
+- `pools`: bremsetårnet (`frost`) lager dammer på veien i stedet for å treffe fienden (`POOL`, `s.fields` med `k: 'cold'`). De virker ikke på flygere, så flygerne har fått litt mindre liv og fart
+- `links`: strømtårn (`lyn`) innen rekkevidde av hverandre lenkes sammen, og opptil fire teller (`LINK`). Et tårn kan styrkes av opptil tre støttetårn (`horn`), der det andre og tredje gir mindre (`STACK`)
+- `bonus` og `feats`: bonusbrettene og achievements
 - `hero`: helten. Et trykk på bakken flytter den, et trykk på en fiende får den til å jakte til fienden er borte (`HERO`, `chase`)
 - `crowd`: større og lengre bølger (`CROWD` i `engine.js`: 1,8 ganger så mange fiender, 1,5 ganger så lang avstand, 0,7 ganger så mye liv per fiende, høyst 60 i hver gruppe). Gull per fiende deles tilsvarende, så summen per bølge er den samme
 - `match`: riktig tårn mot riktig fiende (`GOOD`, `TOUGH` og `MATCH` i `engine.js`): 50 % mer skade fra tårn som passer, 40 % mindre fra resten mot seige fiender. Fra det tredje like tårnet blir hvert nytt 12 % dyrere (`spread`). `goodFor` velger de tre tårnene som vises på startskjermen, og `advice` i `view.js` foreslår en oppgradering etter tap. Teksten i `WEAK` og `text.js` må følge `GOOD`
 - `heroes`: fem helter (`HEROES` i `engine.js`: kriger, skytter, magiker, bygger, aander). `open` er brettet som åpner helten. Angrepene ligger i `heroAct`, spesialangrepet i `ult`, og talentene slås opp med `pk(helt, trinn, vei)`. Åndemanerens hjelpere er `s.units` med `bone`, byggmesterens lille tårn er `s.guns`. Tekster: `heroes5` i språkdelen og `heroes` i hvert tema i `text.js`. Utseende: `CLASS` og `PAL` i `art.js`, `CLASS` i `models.js`. Valgt helt ligger i `hero` i lagringen på enheten
   - Hver helt har egen XP: halvparten av det tårnene får (`heroXp`), pluss stjernene helten tar. Framgang: `prog.hero` er krigeren, `prog.heroes[id]` de andre, `prog.hxp` ubrukt XP, `prog.hgot` tjent XP og `prog.hstars[id]` stjernene
   - `mergeProgress` tar hver helt fra den enheten som har tjent mest med den. Har samme helt tjent XP på to enheter uten nett, går den minste delen tapt
-- `path`: varige oppgraderinger av helten (`PATH`, `heroCost`, talentene brukes med `tal(nummer, vei)` i `engine.js`, tekstene er `stats`, `ways` og `talents`). 50 oppgraderinger, et heltenivå for hver 5. og et talent for hver 10. Utseendet følger heltenivået (`heroBack`, `heroFront` i `art.js` og `hero` i `models.js`). Valget lagres i `prog.hero` og kopieres til `s.build` når et forsøk starter
+- `path`: varige oppgraderinger av helten (`PATH`, `heroCost`, talentene brukes med `tal(nummer, vei)` i `engine.js`, tekstene er `stats`, `ways` og `talents`). 70 oppgraderinger, heltenivå 1 til 15 (ett for hver 5.) og et talent for hver 10. Talentene i rad 6 og 7 (`MORE` i `text.js`) gir nye muligheter, ikke mer styrke. Utseendet følger heltenivået (`heroBack`, `heroFront` i `art.js` og `hero` i `models.js`). Valget lagres i `prog.hero` og kopieres til `s.build` når et forsøk starter
 - `dig`: helten rydder trær og steiner når spilleren trykker på dem, og får gull. Arbeidet går bare framover mens en bølge er i gang, så prisen er at helten er borte fra kampen (`DIGS`). Vi prøvde også å la spilleren betale gull, men et nytt felt var nesten aldri verdt det
 - `powers`: soldater og nedslag, gratis og lades i kamp (`POWERS`)
 - `kits`: hver helt har sine egne krefter (`KITS`). `sun` lades av falne fiender og bruker gruppen `power` i oppgraderingstreet (`SUNS`), `men` og `hit` er de to neste knappene, og `ult` er den fjerde. Tallene ligger i `POWERS`. Feller og brann er `s.traps`, veisperringen er `s.units` med `wall`, rullesteinen er `s.rolls`. Tekster: `kits` i språkdelen av `text.js`. Bilder: `POWERS` og `FREEZE` i `pics.js`. Av: soldater, nedslag og stans for alle helter
 - `plan`: pauseknappen stanser tiden, men man kan bygge
 - `stars`: 1 til 3 stjerner etter hvor mange liv som er igjen, med litt XP
 - `challenges`: frivillige utfordringer på fullførte brett (`CHALLENGES` er andelen ekstra XP, og de kan kombineres)
-- `cards`: ett av tre kort hver femte bølge. Det tredje gjør spillet vanskeligere og gir mer XP (`CARDS`, `RISKS`)
+- `cards`: ett av tre kort hver femte bølge. Det siste gjør spillet vanskeligere og gir flere medaljer (`CARDS`, `RISKS`)
 - `info`: små kort øverst til høyre om fienden helten jakter på (liv, hva den gjør og hva som virker, se `WEAK` i `view.js`), og forklaring når spillet er slutt
 - `grow`: tårnene får ny form på nivå 3 og 5, og egen form for hver spesialisering
 - `juice`: blink og rykk ved treff, dødsanimasjoner, og sakte film når en sjef faller
@@ -73,7 +90,7 @@ Treet har én startnode (`camp`) og vokser utover derfra. Hver node i `TECH` har
 
 I vinduet drar man med én finger eller mus, og zoomer med to fingre eller musehjulet (`gestures`, `lens` og `glide` i `view.js`).
 
-`upgradeProgress` flytter framgang fra det første treet (20 noder) og gir tilbake XP som var brukt. Treet har siden vokst til 127 noder uten at de gamle id-ene, prisene eller kravene ble endret, så framgang fra 62-nodersutgaven virker uten flytting. Endres id-er eller priser senere, øk `tree` og gjør det samme.
+`upgradeProgress` flytter framgang fra det første treet (20 noder) og gir tilbake XP som var brukt. Treet har siden vokst til 163 noder (`OUTER` er de seks ytterste gruppene) uten at de gamle id-ene, prisene eller kravene ble endret, så framgang fra 62-nodersutgaven virker uten flytting. Endres id-er eller priser senere, øk `tree` og gjør det samme.
 
 `moreMaps` tar med framgang fra da spillet hadde åtte brett: alt som var åpent, forblir åpent (`reach`).
 
@@ -81,9 +98,11 @@ I vinduet drar man med én finger eller mus, og zoomer med to fingre eller museh
 
 Kurvene for rekyl, slag, sats og oversving ligger i `ease` i `art.js` og brukes av begge tegnestilene. `sense` i `view.js` holder styr på hvordan hvert tårn beveger seg nå (`feel`), og flekkene på bakken (`splats`). Flekkene tegnes av `splat` i `art.js` og `models.js`. Støv, dråper og gnister er `cloud`, `drops` og `sparks` i `view.js`, og det blir færre av dem med enkle effekter eller på en treg telefon.
 
+Sjefer faller om og går i oppløsning der de ligger (`FALL.konge`, `corpse` i `art.js` og `melt` i `gl.js`).
+
 Varm olje i middelaldertemaet kaster klumper (`OIL` og `s.oil` i `engine.js`). Skaden er den samme som for ildtårnet i de andre temaene, men den kommer når klumpene lander.
 
-Bålet i trolltemaet har et eget angrep (`EMBER`, `embers`, `ignite` og `burnTurn` i `engine.js`). Det kaster ildklumper som ligger i `s.oil` mens de er i lufta, og blir til brennende felter i `s.fields` når de lander. Felter fra samme bål legges ikke sammen, og `EMBER.dmg` er satt slik at tårnet gjør omtrent like mye skade som ildtårnet i de andre temaene. Teksten ligger i `OWN` i `text.js`. Feltene er sprekker som gløder (`cracks`, `fieldAt` og `field` i `art.js`, `field` i `models.js`), med gnister fra `fumes`.
+Bålet i trolltemaet og Burner i sci-fi har et eget angrep (`EMBER`, `embers`, `ignite` og `burnTurn` i `engine.js`). Burner skyter en laser ned på veien (`beam`, `LASER`). Bålet kaster ildklumper som ligger i `s.oil` mens de er i lufta, og blir til brennende felter i `s.fields` når de lander. Felter fra samme bål legges ikke sammen, og `EMBER.dmg` er satt slik at tårnet gjør omtrent like mye skade som ildtårnet i de andre temaene. Teksten ligger i `OWN` i `text.js`. Feltene er sprekker som gløder (`cracks`, `fieldAt` og `field` i `art.js`, `field` i `models.js`), med gnister fra `fumes`.
 
 ### Bilder som blir borte
 
