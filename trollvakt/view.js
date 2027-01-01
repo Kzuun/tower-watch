@@ -10,6 +10,7 @@
           sync     { load: async () => prog | null, save: prog => ... } lagrer framgangen et annet sted i tillegg
           account  innlogging og lagring på nett, se account.js
           guide    adressen til guiden. Viser et spørsmålstegn på startskjermen som åpner den i en ny fane
+          scores   { top: async () => ({ top }), send: async poeng => ({ top, place }) } er poengtavlen for Endeløs vakt, se board.js
           install  { ready: () => bool, go: () => void, onChange } viser knappen «Installer spillet» i innstillingene
           sound    false starter uten lyd
           features slå av deler av spillet, f.eks. { hero: false, cards: false }. Alle delene står i ON i engine.js
@@ -77,14 +78,18 @@
   Object.assign(GLYPH, { vol: GLYPH.rate, vsp: GLYPH.blast, vrg: GLYPH.range, vbo: GLYPH.heavy, vend: GLYPH.keep, vop: GLYPH.ready, alc: '<path d="M9 2h6M10 2v7l-6 10c-1 2 0 3 2 3h12c2 0 3-1 2-3l-6-10V2M7 15h10"/>', apo: GLYPH.tox, afr: GLYPH.mud, abu: GLYPH.zeal, aly: GLYPH.chain, ajump: GLYPH.arc,
     tra: '<path d="M3 9l2-6h14l2 6M3 9c0 4 6 4 6 0 0 4 6 4 6 0 0 4 6 4 6 0M5 12v9h14v-9M9 21v-5h6v5"/>', tdig: '<path d="M14 4l6 6M17 7L5 19l-2-2L15 5M12 3c4-1 8 3 9 8"/>', tinc: GLYPH.tax, tlu: GLYPH.prize, tup: GLYPH.sale, tcard: '<path d="M4 6l9-3 5 15-9 3zM15 5h5v13"/>', wat: GLYPH.stand, wboss: GLYPH.hkonge, wrest: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M12 9v7M8.500 12.500h7"/>', wpow: GLYPH.charge, wslow: '<path d="M2 8h6l2 4 3-5 2 5h7M4 17h16"/>', wback: GLYPH.echo,
     com: GLYPH.team, cdmg: GLYPH.dmg, chp: GLYPH.shield, cmen: GLYPH.long, clv: GLYPH.elite, cspd: GLYPH.march, cra: '<path d="M3 21h18M5 21v-4h14v4M7 17V8h10v9M10 8V3h4v5"/>', cold1: GLYPH.camp, cnew: GLYPH.elem, chigh: GLYPH.lv6, cspec: GLYPH.wayA, ccrit: GLYPH.crit });
+  Object.assign(GLYPH, { sco: GLYPH.range, ssky: GLYPH.hravn, sgho: GLYPH.hvarg, sfar: GLYPH.hsmaa, snew: GLYPH.first, sone: '<path d="M1.500 12C5 6 8 4.500 12 4.500S19 6 22.500 12C19 18 16 19.500 12 19.500S5 18 1.500 12z"/><circle cx="12" cy="12" r="3.500"/>',
+    sie: GLYPH.stand, spl: GLYPH.blast, sarm: GLYPH.crack, sslow: GLYPH.cold, scrowd: GLYPH.team, scat: '<path d="M2 21L9 7l4 6 2-3 7 11zM15 3v.01M19 5v.01M18 9v.01" stroke-width="2.400"/>',
+    rit: '<path d="M12 2l9 16H3zM12 22L3 7h18z"/>', rpsn: GLYPH.tox, rkil: GLYPH.charge, rsun: GLYPH.ready, rheal: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6zM3 3l18 18"/>', rlife: GLYPH.lives, tem: '<path d="M2 9h11a3.500 3.500 0 1 0-3.500-3.500M2 14h16a3.500 3.500 0 1 1-3.500 3.500M2 19h7"/>', tch: GLYPH.chain, tfast: GLYPH.rate, tboss: GLYPH.hkonge, tclean: GLYPH.shield, tbolt: GLYPH.storm,
+    ban: GLYPH.charge, bnew: GLYPH.crew, bpay: GLYPH.tax, bnear: GLYPH.mixed, btop: GLYPH.lv5, bhero: '<path d="M5 2v20M6 3h13l-3 4.500 3 4.500H6"/>', crown: GLYPH.lv6 });
   // Ikon for nodene i tårngruppene: d er skade, r er fart, k er toppen, a og b er spesialiseringene, s varierer
-  const glyphOf = id => { const [t, q] = id.split('_'); return GLYPH[!q ? t : q === 'd' ? 'dmg' : q === 'k' ? 'vet' : q === 'a' ? 'wayA' : q === 'b' ? 'wayB' : q === 'x' ? 'coins' : q === 'v' ? 'elite' : q === 'r' ? (t === 'horn' ? 'range' : 'rate') : { stein: 'blast', frost: 'long', gift: 'long', lyn: 'chain', horn: 'charge' }[t] || 'range']; };
+  const glyphOf = id => { const [t, q] = id.split('_'); return GLYPH[!q ? t : q === 'd' ? 'dmg' : q === 'k' ? 'vet' : q === 'a' ? 'wayA' : q === 'b' ? 'wayB' : q === 'x' ? 'coins' : q === 'm' ? 'might' : q === 'u' ? 'valor' : q === 'v' ? 'elite' : q === 'r' ? (t === 'horn' ? 'range' : 'rate') : { stein: 'blast', frost: 'long', gift: 'long', lyn: 'chain', horn: 'charge' }[t] || 'range']; };
   const CARD = { rate: 'rate', range: 'range', gold: 'gold', cheap: 'sale', life: 'lives', slow: 'mud', armor: 'crack', boss: 'hkonge', hero: 'stand', power: 'charge', income: 'tax', r_hp: 'shield', r_speed: 'march', r_gold: 'bounty' };
   // Det som virker godt mot hver fiende: tårn, soldater (men) eller nedslag (hit)
   const WEAK = { smaa: ['stein', 'ild'], varg: ['frost', 'ild'], ravn: ['bue', 'snipe'], berg: ['gift', 'lyn'], konge: ['snipe', 'gift', 'lyn'], lege: ['bue', 'snipe'], dele: ['stein', 'ild'], unge: ['stein', 'ild'], skjold: ['bue', 'gift'], skygge: ['frost', 'lyn'], grave: ['frost', 'gift'] };
   const PIC = root.TowerPics; // bildene til talentene, egenskapene og kreftene til heltene, se pics.js
   // Hver gruppe i treet har sin farge
-  const TINT = { core: '#fbf3dc', attack: '#ff7a5c', master: '#ffb43d', legend: '#ffe9a8', economy: '#ffd84d', defence: '#7ed389', power: '#c79bff', bue: '#a5d65a', stein: '#d9b48a', frost: '#7cd3ff', gift: '#5fe0a0', ild: '#ff9350', snipe: '#8fb0ff', lyn: '#ffe97a', horn: '#ff9ccb', element: '#63e6e2', hunt: '#e8a36b', tactics: '#a9b8ff', volley: '#ff8fa3', brew: '#8be07a', trade: '#ffc76b', ward: '#9ad0c2', company: '#ffb38a', craft: '#c5d3dd' };
+  const TINT = { core: '#fbf3dc', attack: '#ff7a5c', master: '#ffb43d', legend: '#ffe9a8', economy: '#ffd84d', defence: '#7ed389', power: '#c79bff', bue: '#a5d65a', stein: '#d9b48a', frost: '#7cd3ff', gift: '#5fe0a0', ild: '#ff9350', snipe: '#8fb0ff', lyn: '#ffe97a', horn: '#ff9ccb', element: '#63e6e2', hunt: '#e8a36b', tactics: '#a9b8ff', volley: '#ff8fa3', brew: '#8be07a', trade: '#ffc76b', ward: '#9ad0c2', company: '#ffb38a', craft: '#c5d3dd', scouts: '#b5e07a', siege: '#e6b08a', rites: '#b79bff', tempest: '#8fd0ff', band: '#ffa6d8', crown: '#ffd23f' };
   const DYES = Object.fromEntries(Object.entries(FE.COLOURS).map(([k, q]) => ['c_' + k, q])), coinOf = n => `<span class="tv-gems">${ICON.medal}${n}</span>`;
   const HTML = `
   <div class="tv-hud"><span class="num">${ICON.heart}<span data-k="lives"></span></span><span class="num">${ICON.coin}<span data-k="gold"></span></span><span class="num">${ICON.flag}<span data-k="wave"></span></span><i></i>
@@ -232,7 +237,7 @@
         else if (e.e === 'early') toast(T.early(e.g));
         else if (e.e === 'wave') { snd('wave'); meet(); }
         else if (e.e === 'clear' && !demo) { toast(T.clear(e.g)); autoT = 2.5; save(); }
-        else if (e.e === 'beat' && !demo) { const g = e.g, m = pk(game.s.map, game.s.round); bank(g); game.s.gems = (game.s.gems || 0) + g; if (e.n > (P.best[m] || 0)) { P.best[m] = e.n; game.s.rec = true; } save(); keepProg(); }
+        else if (e.e === 'beat' && !demo) { const g = e.g, m = pk(game.s.map, game.s.round); bank(g); game.s.gems = (game.s.gems || 0) + g; if (e.n > (P.best[m] || 0)) { P.best[m] = e.n; game.s.rec = true; } logRun(); save(); keepProg(); }
         else if (e.e === 'chop') { puff(x, y - 4, rubble(e.q), 4, 60); snd('chop'); }
         else if (e.e === 'dug') { puff(x, y - 4, rubble(e.q), 16, 75); puff(x, y, '#ffd23f', 5, 60); fx.push({ t: 't', x, y: y - 16, s: '+' + e.g, life: 1.2, max: 1.2 }); snd('build'); paint(); save(); }
         else if (e.e === 'stand') toast(T.stand);
@@ -407,7 +412,7 @@
       const s = game.s, t = sel && s.towers.find(t => t.id === sel);
       const kk = [s.over, s.lives, s.gold, s.wave, s.sun, s.sunT > 0, s.busy, s.queue.length > 0, !s.foes.length, picked, sel, t && t.lv, t && t.mode, theme, store.lang, speed, demo, hold, arm, foeId, Math.ceil(s.cd.men), Math.ceil(s.cd.hit), Math.ceil(s.cd.ult), s.hero && !s.hero.back, s.cls, s.cards.length].join();
       if (kk === hudKey && !force) return; hudKey = kk;
-      dressKit(); $('[data-a=uptech]').classList.toggle('can', hold && !demo && (canBuy() || heroCan())); if (!demo && !calm && s.lives < +k('lives').textContent && k('lives').animate) k('lives').parentNode.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3) rotate(-4deg)' }, { transform: 'scale(.94) rotate(3deg)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' }); k('lives').textContent = s.lives; k('gold').textContent = s.gold; k('wave').textContent = s.endless ? s.wave : `${s.wave}/${game.last}`;
+      dressKit(); $('[data-a=uptech]').classList.toggle('can', hold && !demo && (canBuy() || heroCan())); if (!demo && !calm && s.lives < +k('lives').textContent && k('lives').animate) k('lives').parentNode.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3) rotate(-4deg)' }, { transform: 'scale(.94) rotate(3deg)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' }); k('lives').textContent = s.lives; k('gold').textContent = s.gold; k('wave').textContent = game.rule === 'endless' ? `${s.wave} · ${game.score().toLocaleString(store.lang)}` : s.endless ? s.wave : `${s.wave}/${game.last}`;
       $('[data-a=speed]').textContent = speed + '×';
       shop.querySelectorAll('[data-t]').forEach(b => { const id = b.dataset.t, un = game.unlocked(id), c = game.price(id); b.disabled = !un || s.gold < c && picked !== id; b.classList.toggle('shut', !un); b.lastChild.innerHTML = un ? c : ICON.lock; b.setAttribute('aria-label', un ? `${N.t[id]}, ${T.gold_(c)}` : `${N.t[id]}: ${T.tech}`); b.setAttribute('aria-pressed', picked === b.dataset.t); });
       sol.firstChild.style.height = s.sun / game.sunNeed * 100 + '%'; const full = s.sun >= game.sunNeed; if (full && !sol.classList.contains('full')) toast(T.isReady(skill('sun')[0])); sol.classList.toggle('full', full); sol.classList.toggle('off', full && !s.foes.length);
@@ -422,7 +427,7 @@
         const val = q => q.boost ? Math.round(q.boost * 100) : Math.round(q.dmg), unit = a.dot ? T.dps : T.dmg;
         hint.textContent = pick ? T.choose : T.level(N.t[t.type] + (t.spec ? ` (${R[t.type][t.spec][0]})` : ''), t.lv + 1) + ': ' + (a.boost ? T.boost(val(a) + (b ? ` → ${val(b)}` : '')) : `${val(a)}${b ? ` → ${val(b)}` : ''} ${unit}`);
         info.innerHTML = (pick ? ['a', 'b'].map(q => `<button type="button" class="up spec" data-a="up" data-s="${q}" ${poor}><strong>${R[t.type][q][0]}</strong>${R[t.type][q][1]}<b>${T.gold_(up)}</b></button>`).join('')
-          : `<button type="button" class="up" data-a="up" ${poor}>${up ? `${T.upgrade}<b>${T.gold_(up)}</b>` : t.lv + 1 < E.LEVELS.length ? T.capped : T.max}${a.boost ? '' : bonds(t)}</button>`)
+          : `<button type="button" class="up" data-a="up" ${poor}>${up ? `${t.lv === 5 ? T.crownUp : T.upgrade}<b>${T.gold_(up)}</b>` : t.lv < 5 ? T.capped : rank('crown') && t.lv === 5 ? T.crownOne : T.max}${a.boost ? '' : bonds(t)}</button>`)
           + (a.boost ? '' : `<button type="button" data-a="mode">${T.aim} <b>${T.modes[t.mode] || T.modes.first}</b></button>`) + `<button type="button" data-a="sell" class="${a.boost ? 'up2' : ''}">${T.sell} <b>+${game.sellValue(t)}</b></button>`;
       } else if (arm) { const u = skill(arm); hint.textContent = `${u[0]}: ${u[2]}`; }
       else { const far2 = !picked && game.scout() && game.afterWave(); hint.textContent = picked ? R[picked].d : game.rule === 'solo' ? T.soloHint : !s.towers.length ? T.pick : T.next + waveText() + (far2 ? `. ${T.later}${waveText(far2, s.wave + 2)}` : ''); }
@@ -477,6 +482,8 @@
       else if (a === 'togame') toGame();
       else if (a === 'feats') showFeats();
       else if (a === 'bonus') showBonus();
+      else if (a === 'board') { showBoard('mine'); }
+      else if (a === 'boardtab') { if (b.dataset.v === 'all') fetchBoard(); else showBoard('mine'); }
       else if (a === 'oddopen') { if (FE.unlock(P, b.dataset.m)) { keepProg(); snd('win', true); showBonus(b.dataset.m); } }
       else if (a === 'redraw') { if (game.redraw()) { game.drain(); showCards(); snd('build', true); } }
       else if (a === 'hview') { heroView = b.dataset.v; heroSheet(); }
@@ -516,7 +523,7 @@
     function toGame() { const changed = live && builtNow() !== liveKey; live = false; if (changed) { const th = theme, d = game.retool(P.tech, ON.path ? build(game.s.cls) : null), sp = speed; begin(E.create(d.map, { ...d, theme: th }), false); speed = sp; save(); } close(); hold = ON.plan; resize(); hud(true); }
     const fxText = () => `${T.fx}: ${T.fxs[store.fx] || T.fxs.full}`;
     const soundText = () => `${T.sound}: ${store.sound ? T.on : T.off}`, autoText = () => `${T.auto}: ${auto ? T.on : T.off}`;
-    box.addEventListener('click', e => { wake(); const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.t) setPick(b.dataset.t); else act(b.dataset.a, b); });
+    box.addEventListener('click', e => { wake(); const b = e.target.closest('button'); if (!b || b.disabled || !b.dataset.a && !b.dataset.t) return; if (b.dataset.t) setPick(b.dataset.t); else act(b.dataset.a, b); });
 
     // ---------- menyer ----------
     const backBtn = () => live ? btn('togame', T.toGame) : btn('menu', T.back);
@@ -576,7 +583,7 @@
         <div class="tv-r"><div class="tv-node"><strong>${N.maps[lv]}</strong><p>${T.info(lv + 1, L.waves)}${P.done.includes(K) ? T.cleared : P.best[K] ? T.bestShort(Math.min(P.best[K], L.waves), L.waves) : ''}${rd === 2 ? ' ' + T.roundInfo : ON.waves ? ` ${T.moods[E.MOOD[L.id].tag]}` : ''}</p>${ON.match && ON.waves ? `<div class="tv-good" role="group" aria-label="${T.fits} ${best.map(t => N.t[t]).join(', ')}"><b>${T.fits}</b>${best.map(t => haveT(t) ? `<i><s data-f="${t}"></s></i>` : `<button type="button" class="shut" data-a="advice" data-n="${t}" aria-label="${N.t[t]}, ${T.tech}"><s data-f="${t}"></s>${ICON.lock}</button>`).join('')}</div>` : ''}${ON.path && ON.hero ? `<button type="button" class="tv-chip ${heroCan() ? 'can' : ''}" data-a="path" aria-label="${T.heroPick}: ${hname()}, ${T.heroAt(E.heroLevel(build()))}"><canvas width="110" height="110"></canvas><span>${hname(who(), 1)}<b>${T.heroAt(E.heroLevel(build()))}</b></span></button>` : ''}</div>
         ${ON.challenges && P.done.includes(K) ? `<div class="tv-chal" role="group" aria-label="${T.chTitle}"><p>${T.chTitle}</p>${Object.entries(T.chs).map(([c, n]) => `<button type="button" data-a="chal" data-c="${c}" aria-pressed="${chal.has(c)}">${((P.ch || {})[K] || []).includes(c) ? ICON.star : ''}${n}<b>${T.xpUp(E.CHALLENGES[c] * 100)}</b></button>`).join('')}</div>` : ''}
         ${g ? btn('cont', T.cont(mapName(theme, g.map), g.wave) + (g.round === 2 ? T.inRound : ''), 'go') : ''}
-         ${ON.feats || ON.bonus ? `<div class="tv-quick">${ON.feats ? `<button type="button" data-a="feats">${ICON.cup}${T.ach}</button>` : ''}${ON.bonus ? `<button type="button" data-a="bonus" class="${E.BONUS.some(m => !FE.owns(P, m.id) && FE.reached(P, m) && P.gems >= m.price) ? 'can' : ''}">${ICON.gift}${T.bonus}</button>` : ''}</div>` : ''}
+         ${ON.feats || ON.bonus ? `<div class="tv-quick">${ON.feats ? `<button type="button" data-a="feats">${ICON.cup}${T.ach}</button>` : ''}${ON.bonus ? `<button type="button" data-a="bonus" class="${E.BONUS.some(m => m.price && !FE.owns(P, m.id) && FE.reached(P, m) && P.gems >= m.price) ? 'can' : ''}">${ICON.gift}${T.bonus}</button>` : ''}</div>` : ''}
         <div class="tv-row"><button type="button" data-a="tech" class="${canBuy() ? 'can' : ''}">${T.tech} ${coinOf(P.gems)}</button><button type="button" data-a="map" data-m="${L.id}" class="${g ? '' : 'go'}">${T.playLv(lv + 1)}</button></div>
         ${opt.onExit ? btn('exit', T.exit) : ''}</div>`, false); menu.firstChild.classList.add('tv-home');
       $('.tv-trip s').replaceWith(atlas()); menu.querySelectorAll('.tv-good s').forEach(q => q.replaceWith(pic(q.dataset.f))); ink($('.tv-me'), c => face(c, 'hero')); if ($('.tv-chip')) ink($('.tv-chip canvas'), c => face(c, 'hero'));
@@ -601,13 +608,13 @@
     const groupName = g => g === 'power' ? T.special : N.t[g] || T.groups[g];
     const words = id => { const q = X.TREE[store.lang]; const [t, w] = id.split('_'); if (w === 'a' || w === 'b') { const s = R[t][w][0]; return [`${s} II`, n => `${s}: ${q[id](n)}`]; } return X.TECH[store.lang][id] || q[id] || q[id.slice(id.indexOf('_'))]; };
     const techName = id => { const n = E.TECH[id], t = n.of || n.tower; return id === t ? N.t[t] : t ? `${N.t[t]}: ${words(id)[0]}` : words(id)[0]; };
-    const seen = id => { const q = needs(id).map(q => E.needOf(q)[0]); return !q.length || q.some(rank) ? 2 : q.some(p => E.techOpen(P.tech, p)) ? 1 : 0; };
+    const seen = id => { if (E.TECH[id].all) return rank(id) || E.techOpen(P.tech, id) ? 2 : E.techOpen(P.tech, 'might') || rank('might') ? 1 : 0; const q = needs(id).map(q => E.needOf(q)[0]); return !q.length || q.some(rank) ? 2 : q.some(p => E.techOpen(P.tech, p)) ? 1 : 0; };
     function showTech() {
       if (!demo && !live) showStart(); // treet hører til mellom forsøkene, eller under en kamp på pause
       if (!seen(node)) node = 'camp';
       shown = null; figs = {};
       open(`<div class="tv-top">${tabs('tech')}<span class="num tv-gems" title="${T.gems}"></span></div>
-        <div class="tv-field"><div class="tv-view"><div class="tv-tree"></div></div><button type="button" class="tv-back" data-a="reset">${T.reset}</button><button type="button" class="tv-zoom" data-a="zoom"></button></div>
+        <div class="tv-field"><div class="tv-view"><div class="tv-tree"></div></div><button type="button" class="tv-back" data-a="reset">${T.reset}</button><button type="button" class="tv-zoom" data-a="zoom"></button><p class="tv-count num"></p></div>
         <div class="tv-sheet"></div>`);
       menu.firstChild.classList.add('tv-tech');
       gestures($('.tv-view')); tree(); if (!cam) cam = spot(node); lens(G); sheet();
@@ -663,11 +670,29 @@
     // ---------- bonusbrett ----------
     function showBonus(at) {
       if (!demo) showStart(); const was = $('.tv-roll') ? $('.tv-roll').scrollTop : 0, L = store.lang;
-      open(`<div class="tv-top"><h2>${T.bonus}</h2><span class="num tv-gems" title="${T.gems}">${ICON.medal}${P.gems}</span></div><div class="tv-roll"><p>${T.bonusText}</p>${E.BONUS.map(m => { const own = FE.owns(P, m.id), near = FE.reached(P, m), done = P.done.includes(m.id), q = T.bonuses[m.id], g = FE.gift(m.id);
+      open(`<div class="tv-top"><h2>${T.bonus}</h2><span class="num tv-gems" title="${T.gems}">${ICON.medal}${P.gems}</span></div><div class="tv-roll">${endlessCard()}<p>${T.bonusText}</p>${E.BONUS.filter(m => m.price).map(m => { const own = FE.owns(P, m.id), near = FE.reached(P, m), done = P.done.includes(m.id), q = T.bonuses[m.id], g = FE.gift(m.id);
         return `<div class="tv-odd${own ? '' : ' shut'}"><canvas width="192" height="256" data-m="${m.id}"></canvas><div><strong>${q[0]}</strong><p>${q[1]} ${T.waves_(m.waves)}.${done ? T.cleared : ''}</p><small>${done ? T.gotIt(g[L]) : T.gives(g[L])}</small></div>${own ? `<button type="button" class="go" data-a="odd" data-m="${m.id}">${T.bonusPlay}</button>` : near ? `<button type="button" data-a="oddopen" data-m="${m.id}" ${P.gems < m.price ? 'disabled' : ''}>${T.unlockFor} ${coinOf(m.price)}</button>` : `<button type="button" disabled>${ICON.lock}${T.bonusAt(m.open)}</button>`}</div>`; }).join('')}</div><div class="tv-row">${btn('home', T.back)}</div>`);
       menu.firstChild.classList.add('tv-list'); $('.tv-roll').scrollTop = was;
       menu.querySelectorAll('.tv-odd canvas').forEach(q => { const g = E.create(q.dataset.m, null, theme); ink(q, c => { const k = 192 / (E.COLS * U); c.scale(k, k); A.land(c, g.map, g.onPath, E, 0, 0, theme, {}); if (g.rule === 'dark') { c.fillStyle = 'rgba(8,12,40,.55)'; c.fillRect(0, 0, 999, 999); } }); });
       const f = at && $(`.go[data-m=${at}]`); if (f) f.focus({ preventScroll: true });
+    }
+    // Endeløs vakt: ett brett uten slutt. De ti beste forsøkene ligger i P.runs, og følger framgangen mellom enhetene
+    const endlessCard = () => { const m = E.BONUS.find(m => m.rule === 'endless'), near = FE.reached(P, m), top = (P.runs || [])[0]; return `<div class="tv-odd first"><canvas width="192" height="256" data-m="${m.id}"></canvas><div><strong>${T.endlessName}</strong><p>${T.endlessText}</p>${top ? `<small>${T.endlessBest(top.p.toLocaleString(store.lang), top.w)}</small>` : ''}</div><div class="tv-row">${near ? `<button type="button" class="go" data-a="odd" data-m="${m.id}">${T.bonusPlay}</button>` : `<button type="button" disabled>${ICON.lock}${T.bonusAt(m.open)}</button>`}<button type="button" data-a="board">${ICON.cup}${T.boardT}</button></div></div>`; };
+    const logRun = () => { const s = game.s; if (!demo && s.tech && game.rule === 'endless') P.runs = E.bestRuns([...(P.runs || []), { id: s.seed, p: game.score(), w: s.paid, h: s.cls, t: theme, d: Date.now() }]); };
+    let boardTab = 'mine', shared = null;
+    const safe = q => String(q).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    function showBoard(tab = boardTab) {
+      if (!demo) showStart(); boardTab = opt.scores ? tab : 'mine'; const all = boardTab === 'all', list = all ? shared && shared.top : (P.runs || []).map((q, i) => ({ ...q, me: !i, n: new Date(q.d).toLocaleDateString(store.lang === 'no' ? 'nb' : 'en', { day: 'numeric', month: 'short' }) })), best = (P.runs || [])[0], ask = all && best && !store.nick;
+      open(`<div class="tv-top"><h2>${T.boardT}</h2></div><div class="tv-roll" tabindex="0">${opt.scores ? `<div class="tv-art" role="group">${[['mine', T.boardMine], ['all', T.boardAll]].map(([v, t]) => `<button type="button" data-a="boardtab" data-v="${v}" aria-pressed="${boardTab === v}">${t}</button>`).join('')}</div>` : ''}
+        ${ask ? `<form class="tv-nick"><label>${T.boardNick}<input name="nick" maxlength="16" autocomplete="nickname" required></label><button class="go">${T.boardSave}</button></form>` : ''}
+        ${all && !list ? `<p>${shared === false ? T.boardOff : T.boardWait}</p>` : !list.length ? `<p>${T.boardNone}</p>` : `<ol class="tv-runs">${list.map((q, i) => `<li class="${q.me ? 'me' : ''}"><b>${i + 1}</b><strong>${q.p.toLocaleString(store.lang)}</strong><span>${safe(q.n)}<small>${T.boardRow(q.w, E.HEROES[q.h] ? hname(q.h, 1) : '')}</small></span></li>`).join('')}</ol>`}</div><div class="tv-row">${btn('bonus', T.back)}${FE.reached(P, E.mapOf('b_endless')) ? `<button type="button" class="go" data-a="odd" data-m="b_endless">${T.bonusPlay}</button>` : ''}</div>`);
+      menu.firstChild.classList.add('tv-list');
+      const form = $('.tv-nick'); if (form) form.addEventListener('submit', e => { e.preventDefault(); const v = form.nick.value.trim(); if (!v) return; store.nick = v; keep(); fetchBoard(); });
+    }
+    // Henter tavlen for alle, og sender spillerens beste forsøk hvis det ikke er sendt før
+    function fetchBoard() {
+      shared = null; showBoard('all'); const top = (P.runs || [])[0], key = top && top.id + ':' + top.p, fresh = top && store.nick && store.sentRun !== key;
+      (fresh ? opt.scores.send({ n: store.nick, p: top.p, w: top.w, h: top.h, t: top.t, run: top.id }) : opt.scores.top()).then(q => { shared = q; if (fresh) { store.sentRun = key; keep(); } }, () => { shared = false; }).then(() => { if (!dead && demo && boardTab === 'all' && $('.tv-runs, .tv-roll .tv-art')) showBoard('all'); });
     }
     // Figuren på skjermen rører seg, og blinker når helten går opp et nivå
     let idolC = 0; const tryOn = () => { const me = view5 || who(), q = heroView === 'gear' && FE.GEAR.find(q => q.id === gearAt); return q ? { ...FE.lookOf(P, me), [q.slot]: q.id } : undefined; };
@@ -683,7 +708,7 @@
     function place() { const v = $('.tv-view'); if (!v) return; cam = [0, 1].map(i => Math.max(area[i], Math.min(area[i + 2], cam[i]))); v.scrollLeft = (cam[0] - area[0]) * G; v.scrollTop = (cam[1] - area[1]) * G; }
     // Tastaturet kan ha rullet vinduet, så kameraet leses av før en bevegelse starter
     function look() { cancelAnimationFrame(fly); const v = $('.tv-view'), x = v.scrollLeft / G + area[0], y = v.scrollTop / G + area[1]; if (Math.abs(x - cam[0]) * G > 2 || Math.abs(y - cam[1]) * G > 2) cam = [x, y]; }
-    const fit = () => { const v = $('.tv-view'); return Math.max(8, Math.min(NEAR, v.clientWidth / (area[2] - area[0] + 1.300), (v.clientHeight - 60) / (area[3] - area[1] + 1.500))); };
+    const fit = () => { const v = $('.tv-view'); return Math.max(8, Math.min(NEAR, v.clientWidth / (area[2] - area[0] + 1.300), (v.clientHeight - 100) / (area[3] - area[1] + 1.700))); };
     // Setter forstørrelsen. Punktet (px, py) regnet fra midten av vinduet blir stående i ro.
     function lens(g, px = 0, py = 0) {
       const el = $('.tv-tree'), was = G; G = Math.max(fit() * .9, Math.min(150, g)); cam = [cam[0] + px / was - px / G, cam[1] + py / was - py / G];
@@ -697,7 +722,7 @@
       const step = now => { if (dead || !$('.tv-view')) return; const k = Math.min(1, Math.max(0, now - t0) / 260), e = 1 - (1 - k) ** 3; cam = [0, 1].map(i => c0[i] + (to[i] - c0[i]) * e); lens(g0 * (g / g0) ** e); if (k < 1) fly = requestAnimationFrame(step); };
       fly = requestAnimationFrame(step);
     }
-    function zoom() { if (G > fit() * 1.200) glide(fit(), [(area[0] + area[2]) / 2, (area[1] + area[3]) / 2 + 30 / fit()]); else glide(NEAR, spot(node)); }
+    function zoom() { if (G > fit() * 1.200) glide(fit(), [(area[0] + area[2]) / 2, (area[1] + area[3]) / 2 + 10 / fit()]); else glide(NEAR, spot(node)); }
     // Én finger eller mus drar, to fingre zoomer, hjulet zoomer mot pekeren
     function gestures(view) {
       const down = new Map(); let moved = false, vx = 0, vy = 0, at = 0;
@@ -727,17 +752,20 @@
       const el = $('.tv-tree'), vis = {}, before = shown; for (const id in E.TECH) if (seen(id)) vis[id] = seen(id);
       const boxes = {}; for (const id in E.TECH) { const n = E.TECH[id], [x, y] = spot(id), b = boxes[n.g] = boxes[n.g] || [x, y, x, y, null]; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); if (n.gate) b[4] = id; }
       const zones = Object.entries(boxes).filter(([, b]) => b[4] && vis[b[4]] === 2);
+      // Gruppene som ligger rett utenfor en åpen gruppe, vises som tomme rammer, så det synes at treet er større
+      const open = g => Object.values(E.TECH).some(n => n.g === g && n.gate) ? rank(boxes[g][4]) : rank('camp'), veiled = Object.entries(boxes).filter(([, b]) => b[4] && vis[b[4]] !== 2 && needs(b[4]).some(q => open(E.TECH[E.needOf(q)[0]].g)));
       area = [0, 0, 0, 0]; const add = (x, y, z, w) => { area = [Math.min(area[0], x), Math.min(area[1], y), Math.max(area[2], z), Math.max(area[3], w)]; };
-      for (const id in vis) add(...spot(id), ...spot(id)); for (const [, b] of zones) add(b[0], b[1], b[2], b[3]);
+      for (const id in vis) add(...spot(id), ...spot(id)); for (const [, b] of [...zones, ...veiled]) add(b[0], b[1], b[2], b[3]);
       const [ax, ay] = area, at = (x, y) => `left:calc(var(--g)*${+(x - ax).toFixed(2)});top:calc(var(--g)*${+(y - ay).toFixed(2)})`, fresh = id => before && !before[id] ? ' new' : '';
       const links = Object.keys(vis).flatMap(id => needs(id).map(q => [id, ...E.needOf(q)])).filter(q => vis[q[1]]);
       el.style.setProperty('--w', area[2] - ax); el.style.setProperty('--h', area[3] - ay);
-      el.innerHTML = `<div class="tv-org">${zones.map(([g, b]) => `<div class="tv-zone${rank(b[4]) ? ' on' : ''}" style="${at(b[0] - .5, b[1] - .720)};width:calc(var(--g)*${b[2] - b[0] + 1});height:calc(var(--g)*${b[3] - b[1] + 1.220});--c:${TINT[g]}"><span>${rank(b[4]) ? '' : ICON.lock}${groupName(g)}</span></div>`).join('')}
+      $('.tv-count').textContent = T.treeN(E.treeHas(P.tech), E.treeSize);
+      el.innerHTML = `<div class="tv-org">${veiled.map(([g, b]) => `<div class="tv-zone veil" style="${at(b[0] - .5, b[1] - .720)};width:calc(var(--g)*${b[2] - b[0] + 1});height:calc(var(--g)*${b[3] - b[1] + 1.220});--c:${TINT[g]}">${vis[b[4]] ? '' : '<b>?</b>'}</div>`).join('')}${zones.map(([g, b]) => `<div class="tv-zone${rank(b[4]) ? ' on' : ''}" style="${at(b[0] - .5, b[1] - .720)};width:calc(var(--g)*${b[2] - b[0] + 1});height:calc(var(--g)*${b[3] - b[1] + 1.220});--c:${TINT[g]}"><span>${rank(b[4]) ? '' : ICON.lock}${groupName(g)}</span></div>`).join('')}
         <svg class="tv-links" viewBox="0 0 ${area[2] - ax || 1} ${area[3] - ay || 1}" aria-hidden="true">${links.map(([id, p, full]) => { const [a, b] = spot(p), [d, e] = spot(id); return `<line x1="${a - ax}" y1="${b - ay}" x2="${d - ax}" y2="${e - ay}" class="${E.techMet(P.tech, full ? p + '!' : p) ? 'on' : full ? 'full' : ''}"/>`; }).join('')}</svg>
         ${links.filter(([id, p, full]) => full && size(p) > 1 && vis[id] === 2 && !E.techMet(P.tech, p + '!')).map(([id, p]) => { const [a, b] = spot(p), [d, e] = spot(id); return `<b class="tv-max" style="${at((a + d) / 2, (b + e) / 2)}">MAX</b>`; }).join('')}
         ${Object.keys(vis).map(id => { const n = E.TECH[id], h = rank(id), can = E.techOpen(P.tech, id), c = E.techCost(P.tech, id), head = `style="${at(...spot(id))};--c:${TINT[n.g]}" type="button" data-a="node" data-n="${id}"`;
-          if (vis[id] === 1) return `<button ${head} class="q${fresh(id)}" aria-label="${T.secret}">?</button>`;
-          return `<button ${head} aria-label="${techName(id)}, ${T.rank(h, size(id))}" class="${h === size(id) ? 'full' : h ? 'some' : can ? 'open' : 'shut'}${size(id) === 1 ? ' one' : ''}${n.gate || id === 'camp' ? ' gate' : ''}${can && c && c <= P.gems ? ' can' : ''}${fresh(id)}">${n.tower ? `<s data-f="${n.tower}"></s>` : `<svg viewBox="0 0 24 24">${glyphOf(id)}</svg>`}<em aria-hidden="true">${n.tower === id ? N.t[id] : words(id)[0]}</em><i>${n.cost.map((_, k) => `<u class="${k < h ? 'on' : ''}"></u>`).join('')}</i></button>`; }).join('')}</div>`;
+          if (vis[id] === 1) return `<button ${head} class="q${n.all ? ' deep' : ''}${fresh(id)}" aria-label="${T.secret}">?</button>`;
+          return `<button ${head} aria-label="${techName(id)}, ${T.rank(h, size(id))}" class="${h === size(id) ? 'full' : h ? 'some' : can ? 'open' : 'shut'}${size(id) === 1 ? ' one' : ''}${n.gate || id === 'camp' ? ' gate' : ''}${n.all ? ' crown' : ''}${can && c && c <= P.gems ? ' can' : ''}${fresh(id)}">${n.tower ? `<s data-f="${n.tower}"></s>` : `<svg viewBox="0 0 24 24">${glyphOf(id)}</svg>`}<em aria-hidden="true">${n.tower === id ? N.t[id] : words(id)[0]}</em><i>${n.cost.map((_, k) => `<u class="${k < h ? 'on' : ''}"></u>`).join('')}</i></button>`; }).join('')}</div>`;
       el.querySelectorAll('[data-f]').forEach(s => { const t = s.dataset.f; s.replaceWith(figs[t] = figs[t] || pic(t)); });
       if (cam) place(); // kartet kan ha vokst mot venstre eller opp
       shown = vis; return !!before && Object.keys(vis).some(id => before[id] !== vis[id]);
@@ -747,7 +775,7 @@
       const n = E.TECH[node], have = rank(node), max = size(node), c = E.techCost(P.tech, node), free = E.techOpen(P.tech, node), secret = seen(node) < 2;
       const says = q => n.tower === node ? R[node].d : words(node)[1](q, N), kids = Object.values(E.TECH).flatMap(k => k.need || []).map(E.needOf).filter(q => q[0] === node), full = kids.some(q => q[1]), one = kids.some(q => !q[1]);
       const miss = needs(node).filter(q => !E.techMet(P.tech, q)).map(E.needOf), name = q => q[1] && size(q[0]) > 1 ? T.full(techName(q[0])) : techName(q[0]);
-      const rule = !free ? T.needs((miss.length > 1 ? miss.map(name).join(T.and) : name(miss[0]))) + '.' : renamed ? T.nowMedals : refunded ? T.moved(refunded) : node === 'camp' && !have ? T.techHint : have === max ? '' : n.gate && !have ? T.opens(groupName(n.g)) : max === 1 ? (kids.length ? T.grow1 : '') : full && one && !have ? T.growBoth : full ? T.growMax : one && !have ? T.grow1 : '';
+      const rule = n.all && !free ? T.crownNeed(E.treeHas(P.tech), E.treeSize) : !free ? T.needs((miss.length > 1 ? miss.map(name).join(T.and) : name(miss[0]))) + '.' : renamed ? T.nowMedals : refunded ? T.moved(refunded) : node === 'camp' && !have ? T.techHint : have === max ? '' : n.gate && !have ? T.opens(groupName(n.g)) : max === 1 ? (kids.length ? T.grow1 : '') : full && one && !have ? T.growBoth : full ? T.growMax : one && !have ? T.grow1 : '';
       const again = document.activeElement && document.activeElement.dataset.a === 'buy';
       $('.tv-sheet').innerHTML = `<div class="tv-node" aria-live="polite"><strong>${secret ? T.secret : n.tower === node && !have ? T.unlock(techName(node)) : techName(node)}</strong>${secret ? '' : `<span>${T.rank(have, max)}</span><p>${have && c ? `${says(have)} → ${says(have + 1)}` : says(Math.max(1, have))}</p>`}<p class="tv-rule">${rule}</p></div>
         <div class="tv-row">${backBtn()}<button type="button" data-a="buy" class="go" ${!c || !free || c > P.gems ? 'disabled' : ''}>${!c ? T.owned : !free ? T.shut : `${T.buy}<small>${ICON.medal} ${c}</small>`}</button></div>`;
@@ -767,14 +795,15 @@
       if (ON.feats) for (const q of [...feats, ...FE.check(P)]) extra.push(T.achNew(q[store.lang][0])); feats = [];
       if (first && E.roundOpen(P)) extra.push(T.roundOpen); if (ON.path && ON.hero && s.hgems) { extra.unshift(T.heroXpT(s.hgems)); s.hgems = 0; }
       const spots = E.openTo(P) + 1; if (won && isNew && !odd && ON.heroes) for (const id of HEROES) if (E.HEROES[id].open === spots) extra.push(T.newHero(hname(id, 1)));
+      const run = game.rule === 'endless' && s.tech; if (run) { logRun(); const at = (P.runs || []).findIndex(r => r.id === s.seed); if (at >= 0) extra.unshift(T.place(at + 1)); }
       s.gems = 0; store.game = null; keepProg(); if (won) snd('win');
       const more = won && s.tech && !odd && E.MAPS[i + 1] && (s.round !== 2 || E.roundOpen(P));
-      open(`${won && ON.stars && !odd ? starRow(stars) : ''}<h2>${won ? N.won : N.lost}</h2><p>${won ? T.wonText(game.last, name, s.lives) : T.lostText(wave, name)}${s.rec && wave ? T.record : ''}</p>
+      open(`${won && ON.stars && !odd ? starRow(stars) : ''}<h2>${won ? N.won : N.lost}</h2>${run ? `<p class="tv-score num">${T.points(game.score().toLocaleString(store.lang))}</p>` : ''}<p>${won ? T.wonText(game.last, name, s.lives) : T.lostText(wave, name)}${s.rec && wave ? T.record : ''}</p>
         ${s.tech ? `<p class="tv-earn">${ICON.medal}${T.earned(gems)}</p>` : ''}${extra.map(q => `<p>${q}</p>`).join('')}
         ${ON.info ? report(won) : ''}${!won && s.tech && game.rule !== 'solo' ? advice() : ''}
-        ${more ? btn('next', T.nextLv, 'go') : odd ? btn('bonus', T.bonus, 'go') : won ? btn('endless', T.endless, 'go') : btn('again', T.retry, 'go')}
+        ${more ? btn('next', T.nextLv, 'go') : run ? btn('again', T.retry, 'go') : odd ? btn('bonus', T.bonus, 'go') : won ? btn('endless', T.endless, 'go') : btn('again', T.retry, 'go')}
         <div class="tv-row"><button type="button" data-a="tech" class="${canBuy() || heroCan() ? 'can' : ''}">${T.tech} ${coinOf(P.gems)}</button>${btn('menu', T.menu)}</div>
-        ${won || odd ? `<div class="tv-row">${btn('again', T.again)}${more ? btn('endless', T.endless) : ''}</div>` : ''}`);
+        ${run ? `<div class="tv-row">${btn('board', T.boardT)}${btn('bonus', T.bonus)}</div>` : won || odd ? `<div class="tv-row">${btn('again', T.again)}${more ? btn('endless', T.endless) : ''}</div>` : ''}`);
       if (opt.onEnd) opt.onEnd({ theme, map: s.map, wave, won, kills: s.kills, stars });
     }
     // Etter et tap: den noden spilleren har råd til som hjelper mest mot det som slapp gjennom

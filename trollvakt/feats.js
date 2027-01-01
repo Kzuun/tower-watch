@@ -7,7 +7,7 @@
   const ids = E.MAPS.map(m => m.id), size = o => Object.keys(o || {}).length, builds = p => Object.keys(E.HEROES).map(id => id === 'kriger' ? p.hero : (p.heroes || {})[id]);
   const cleared = (p, n) => p.done.includes(ids[n - 1]) || E.openTo(p) >= n ? 1 : 0, round2 = p => ids.filter(id => p.done.includes(id + '#2')).length;
   const stars = p => ids.reduce((a, id) => a + ((p.stars || {})[id] || 0), 0), best = p => Math.max(1, ...builds(p).map(E.heroLevel)), nodes = p => Object.values(p.tech || {}).reduce((a, b) => a + b, 0);
-  const every = Object.values(E.TECH).reduce((a, n) => a + n.cost.length, 0), ch = p => Object.values(p.ch || {}).reduce((a, l) => a + l.length, 0);
+  const every = E.treeSize, ch = p => Object.values(p.ch || {}).reduce((a, l) => a + l.length, 0);
   // [id, gruppe, poeng, mål, hvor langt spilleren er kommet (p: framgangen, n: tellerne), engelsk navn og tekst, norsk navn og tekst]
   const LIST = [
     ['watch', 'road', 5, 1, p => cleared(p, 1), 'First Watch', 'Clear level 1.', 'Første vakt', 'Klar brett 1.'],
