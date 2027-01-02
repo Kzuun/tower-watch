@@ -9,6 +9,9 @@ Lett tower defence uten avhengigheter og uten bildefiler. Åpne `index.html` i e
 - `view.js` og `style.css`: skjerm, trykk, menyer, lyd og lagring.
 - `pics.js`: bildene til talentene, egenskapene og kreftene til heltene, satt sammen av små SVG-deler. Nytt talent: legg bildet i `PICS`
 - `account.js`: innlogging og lagring på nett, brukt av `index.html` når serveren i `publisering/lagring-api.md` finnes.
+- `modes.js`: dagens utfordring, ekspedisjoner, koder til egne brett, treningsplassen og leksikonet. Bare data og regning, uten DOM.
+- `screens.js`: skjermene utenom kampen (spillmoduser, landsby, leksikon, troférom, treningsplass og brettbygger)
+- `village.js`: tegningen av landsbyen
 - `board.js`: henter og sender til poengtavlen for Endeløs vakt, når `SCORES` i `index.html` har en adresse. Kallene står i `publisering/poengtavle.md`
 - `manifest.webmanifest`, `sw.js` og ikonene: installering på telefonen og spilling uten nett. `sw.js` skal aldri røre `api/`.
 - `sim.js`: `node sim.js` sjekker balansen, se under.
@@ -31,11 +34,30 @@ Når brett 50 er klart, åpnes runde to: de samme brettene med seigere fiender (
 
 ### Bonusbrett
 
-`BONUS` i `engine.js` har åtte brett utenfor de femti, med egne regler (`rule`): `rush` (mye gull), `ants` (bittesmå fiender), `solo` (bare helten), `boss` (bare sjefer) og `dark` (tårn ser bare det som er opplyst). De låses opp med medaljer når spilleren har nådd brettet i `open`. Den første seieren gir utstyr som ikke finnes andre steder (`won` i `GEAR` i `feats.js`). De gir få medaljer, og teller ikke med i de femti. Navn og tekst: `bonuses` i `text.js`.
+`BONUS` i `engine.js` har åtte brett utenfor de femti, med egne regler (`rule`): `rush` (mye gull), `ants` (bittesmå fiender), `solo` (bare helten), `boss` (bare sjefer) og `dark` (tårn ser bare det som er opplyst). De låses opp med medaljer når spilleren har nådd brettet i `open`. Den første seieren gir utstyr som ikke finnes andre steder (`won` i `GEAR` i `feats.js`). De gir ikke medaljer eller XP, og teller ikke med i de femti. Navn og tekst: `bonuses` i `text.js`.
 
 ### Endeløs vakt
 
-`b_endless` i `BONUS` starter lett og slutter aldri (`ENDLESS`: `grow` er veksten per bølge, `steep` gjør den brattere etter bølge 20, `medals` er hvor stor del av medaljene den gir). Poengene er 10 ganger nummeret på hver bølge som er slått, pluss ett for hver fiende. De ti beste forsøkene ligger i `prog.runs` og slås sammen av `bestRuns`. Mount-valget `scores` viser fanen «Alle» på poengtavlen.
+`b_endless` i `BONUS` starter lett og slutter aldri (`ENDLESS`: `grow` er veksten per bølge, `steep` gjør den brattere etter bølge 20). Poengene er 10 ganger nummeret på hver bølge som er slått, pluss ett for hver fiende. De ti beste forsøkene ligger i `prog.runs` og slås sammen av `bestRuns`. Mount-valget `scores` viser fanen «Alle» på poengtavlen.
+
+### Spillmoduser
+
+Bonusbrett, Endeløs vakt, dagens utfordring, ekspedisjoner, egne brett og treningsplassen gir verken medaljer eller XP. I motoren er de `free`: `beat` gir 0, og det kommer ingen vanskelige kort. De nye modusene sender `opts.mode` og brettet sitt i `opts.plan` til `E.create`.
+
+- **Dagens utfordring:** datoen bestemmer brett, helt og to regler (`daily` i `modes.js`), så den virker uten nett. Alle får de samme oppgraderingene (`KIT`). Klarte dager ligger i `prog.days` og gir utstyr etter 1, 3, 7, 14 og 30 dager.
+- **Ekspedisjon:** `TRIPS` har tre. Livene følger med, og man får `MEND` liv mellom brettene. Tallet ved hvert brett er styrken på fiendene, satt så roboten så vidt klarer hele turen med passe oppgraderinger.
+- **Egne brett:** `encode` og `decode` gjør et brett til en kode på rundt 50 tegn. `decode` bygger brettet på nytt fra tall, sjekker summen og avviser alt som ikke kan spilles. Det følger aldri tekst med en kode, for kodene kommer fra fremmede.
+- **Treningsplassen:** `mode: 'test'`. `send` slipper inn fiender, og runden lagres ikke.
+
+Det nye åpnes litt etter litt (`OPEN` i `screens.js`).
+
+### Lett, normal og vanskelig
+
+`DIFF` i `engine.js`. Normal er uendret. Lett gir færre medaljer og høyst to stjerner, vanskelig gir flere medaljer.
+
+### Landsbyen
+
+`VILLAGE` i `feats.js`. Det som er bygd, ligger i `prog.own` som utstyret. Bygninger gjør ingen sterkere og tar ingen tid. Alt spillerne hadde før, kan nås uten dem. Smia har eget utstyr (`need`), og vakttårnet åpner de siste seks dagene av dagens utfordring.
 
 ### Achievements og utstyr
 
