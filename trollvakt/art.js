@@ -848,6 +848,7 @@
   }
 
   function shot(c, p, time, theme = 'troll') {
+    if (SHOTS[p.type]) return SHOTS[p.type](c, p, time, theme);
     const x = p.x * U, y = p.y * U, sci = theme === 'scifi', a0 = Math.atan2(p.ty - p.y, p.tx - p.x), k = Math.min(1, p.gone / p.full), high = p.type === 'bue' && !sci ? Math.min(11, p.full * 4) : 0, a = Math.atan2(Math.sin(a0) - Math.cos(k * Math.PI) * high * .06, Math.cos(a0)), lift = Math.sin(k * Math.PI) * high;
     const tail = (col, w, len, al, z = lift) => { const L = Math.min(len, p.gone * U); for (const [q, o] of [[1, .4], [.55, 1]]) { c.globalAlpha = al * o; line(c, col, w, [[x - Math.cos(a) * L * q, y - z - Math.sin(a) * L * q], [x, y - z]]); } c.globalAlpha = 1; };
     const beads = (cols, n, gap, size, al, h) => { for (let i = n; i > 0; i--) { const b = p.gone * U - i * gap; if (b < 0) continue; const z = h ? h(b / U / p.full) : 0; c.globalAlpha = al * (1 - i / (n + 1)); ell(c, cols[i % cols.length], x - Math.cos(a0) * i * gap, y - z - Math.sin(a0) * i * gap + Math.sin(time * 12 + i * 2) * 1.2, size * (1 - i / (n + 2)), size * (1 - i / (n + 2))); } c.globalAlpha = 1; };
@@ -965,5 +966,7 @@
   }
   // Lerretene som er tegnet på forhånd, lages på nytt. Android kan tømme dem mens appen ligger i bakgrunnen
   const renew = () => { puffy = buf = null; };
-  root.TowerArt = { ease, EMBERS, LAVA, FLAMES, fieldAt, opened, field, fumes, oil, oilAt, CHILL, pool, beam, heat, arcs, track, regalia, KCOL, OILS, splat, SPLAT, renew, SKY, LIT, torches, shade, weather, ripples, treesOf, sway, smoke, shadows, corpse, flame, FALL, colours, set juice(q) { JUICE = q; }, set grow(q) { GROW = q; }, get grow() { return GROW; }, U, LAND, land, tower, foe, marks, shot, life, hero, soldier, helper, gun, trap, wall, boulder, signs, PAL, falling, ell, line, poly };
+  // Byggeklossene, til art-towers.js som tegner de seksten nyeste tårnene
+  const kit = { U, TAU, rnd, fill, ell, poly, line, ease, person, held, bow, staff, flame, pot, turret, bar, flag, waves, shield, zig, TOWER, SPEC, GEAR, TIP, get S() { return S; }, get TH() { return TH; } }, SHOTS = {};
+  root.TowerArt = { kit, SHOTS, ease, EMBERS, LAVA, FLAMES, fieldAt, opened, field, fumes, oil, oilAt, CHILL, pool, beam, heat, arcs, track, regalia, KCOL, OILS, splat, SPLAT, renew, SKY, LIT, torches, shade, weather, ripples, treesOf, sway, smoke, shadows, corpse, flame, FALL, colours, set juice(q) { JUICE = q; }, set grow(q) { GROW = q; }, get grow() { return GROW; }, U, LAND, land, tower, foe, marks, shot, life, hero, soldier, helper, gun, trap, wall, boulder, signs, PAL, falling, ell, line, poly };
 })(self);
