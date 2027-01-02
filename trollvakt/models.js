@@ -1,4 +1,4 @@
-/* Tower Watch – animerte 3D-modeller av tårn, fiender og landskap. Bygd av grunnformene i gl.js.
+/* Towerheim – animerte 3D-modeller av tårn, fiender og landskap. Bygd av grunnformene i gl.js.
    Modeller ser mot +x, y er sideveis, z er opp. En figur er rundt 1 høy. */
 (function (root) {
   const GL = root.TowerGL, A = root.TowerArt, sin = Math.sin, cos = Math.cos, PI = Math.PI, U = A.U, ease = A.ease;

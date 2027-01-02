@@ -1,4 +1,4 @@
-// Serveren for lagret framgang i Tower Watch. Grensesnittet er beskrevet i lagring-api.md.
+// Serveren for lagret framgang i Towerheim. Grensesnittet er beskrevet i lagring-api.md.
 // Egen Worker `towerdefence-api` på ruten gamemfd.app/towerdefence/api/*, adskilt fra spillet i Workeren `towerdefence`.
 // Bindinger: DB (D1), GUESS og MAKE (rate limit), GOOGLE_CLIENT_ID (tekst, tom til Google er satt opp).
 const BASE = '/towerdefence/', API = BASE + 'api/';

@@ -1,4 +1,4 @@
-/* Trollvakt – tegninger. Alt tegnes med kode på canvas, uten bildefiler. 1 rute = 40 enheter. */
+/* Towerheim – tegninger. Alt tegnes med kode på canvas, uten bildefiler. 1 rute = 40 enheter. */
 (function (root) {
   const U = 40, TAU = Math.PI * 2;
   const rnd = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };

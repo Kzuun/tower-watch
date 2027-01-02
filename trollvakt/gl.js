@@ -1,4 +1,4 @@
-/* Tower Watch – liten 3D-tegner (WebGL 2) uten biblioteker.
+/* Towerheim – liten 3D-tegner (WebGL 2) uten biblioteker.
    Alt bygges av noen få grunnformer som tegnes i bunker, så hele brettet er rundt 25 tegnekall.
    Verden: x mot høyre, y mot spilleren, z opp, 1 = én rute. Bakken havner nøyaktig der tegneseriestilen
    har den (rute x,y -> samme piksel), så trykk, ringer og effekter er felles for begge stilene. */

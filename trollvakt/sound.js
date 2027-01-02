@@ -1,4 +1,4 @@
-/* Tower Watch – lyd og musikk, laget med WebAudio uten lydfiler.
+/* Towerheim – lyd og musikk, laget med WebAudio uten lydfiler.
    const s = TowerSound.create({ sound: () => bool, music: () => bool });
    s.wake() etter et trykk, s.play('bue', theme), s.scene(theme, heat) for musikken (0: meny og bygging, 1: bølge, 2: sjef), s.sleep(true) når appen ligger i bakgrunnen.
    Hver lyd i FX er lag på lag: [bølgeform eller 'noise', frekvens fra, til, lengde, styrke, { d: ventetid, lp, hp, rev }].

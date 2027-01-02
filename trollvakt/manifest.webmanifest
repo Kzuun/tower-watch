@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Tower Watch",
-  "short_name": "Tower Watch",
+  "name": "Towerheim",
+  "short_name": "Towerheim",
   "description": "A lightweight tower defence game.",
   "start_url": "./",
   "scope": "./",

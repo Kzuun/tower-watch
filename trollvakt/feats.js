@@ -1,4 +1,4 @@
-/* Tower Watch – achievements og utstyr til heltene. Bare data og regning: ingen DOM, kan testes i Node.
+/* Towerheim – achievements og utstyr til heltene. Bare data og regning: ingen DOM, kan testes i Node.
    Achievements gir poeng, ikke medaljer. Utstyr er bare utseende og gjør ingen sterkere. */
 (function (root, make) {
   const api = make(typeof module === 'object' && module.exports ? require('./engine.js') : root.TrollvaktEngine);

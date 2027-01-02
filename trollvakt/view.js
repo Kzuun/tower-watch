@@ -1,4 +1,4 @@
-/* Tower Watch – skjerm, trykk og lyd.
+/* Towerheim – skjerm, trykk og lyd.
    Bruk:  const spill = TowerWatch.mount(element, { onEnd: r => ..., onExit: () => ... });
           spill.pause(); spill.destroy();
    Valg:  theme    'troll' | 'orc' | 'scifi' | 'medieval'

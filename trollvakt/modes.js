@@ -1,4 +1,4 @@
-/* Tower Watch – dagens utfordring, ekspedisjoner og egne brett. Bare data og regning: ingen DOM, kan testes i Node.
+/* Towerheim – dagens utfordring, ekspedisjoner og egne brett. Bare data og regning: ingen DOM, kan testes i Node.
    Ingen av dem gir medaljer eller XP, for motoren regner alt med en mode som fritt (free i engine.js). */
 (function (root, make) {
   const api = make(typeof module === 'object' && module.exports ? require('./engine.js') : root.TrollvaktEngine);

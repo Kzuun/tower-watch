@@ -1,9 +1,10 @@
 /* All tekst i spillet. en er standard, no kan velges på startskjermen.
    Et nytt språk trenger en ny nøkkel i UI, ROLES og alle navnene under THEMES. */
 (function (root) {
+  const NAME = 'Towerheim'; // spillets navn på begge språk. Står også i index.html og manifest.webmanifest
   const UI = {
     en: {
-      title: 'Tower Watch', lang: 'Language', theme: 'Theme', art: 'Art style', arts: { toon: 'Cartoon', model: '3D models' }, noArt: '3D models don’t work in this browser', lives: 'Lives', gold: 'Gold', wave: 'Wave', speed: 'Speed', pause: 'Pause', board: 'Game board',
+      title: NAME, lang: 'Language', theme: 'Theme', art: 'Art style', arts: { toon: 'Cartoon', model: '3D models' }, noArt: '3D models don’t work in this browser', lives: 'Lives', gold: 'Gold', wave: 'Wave', speed: 'Speed', pause: 'Pause', board: 'Game board',
       cont: (m, w) => `Continue ${m}, wave ${w}`, best: n => `Best: wave ${n}`, start: n => `Start wave ${n}`, coming: n => `Wave ${n} incoming`,
       pick: 'Pick a tower, then tap where it should stand.', next: 'Next wave: ', noBuild: 'You can’t build here', early: g => `Early wave: +${g} gold`, clear: g => `Wave cleared: +${g} gold`,
       boss: b => `${b} is coming!`, upgrade: 'Upgrade', max: 'Top level', gold_: n => `${n} gold`, aim: 'Targets', sell: 'Sell', modes: { first: 'First', strong: 'Strongest', full: 'Highest health', near: 'Nearest', heal: 'Healers first' }, modeTip: { first: 'the one furthest along', strong: 'the one that started with the most health', full: 'the one with the most health left, in percent. Always switches', near: 'the one closest to the tower', heal: 'healers, then the one furthest along' },
@@ -48,7 +49,7 @@
       bonuses: { b_endless: ['Endless Watch', ''], b_gold: ['Gold Rush', 'A chest full of gold, and you can build almost everywhere.'], b_long: ['The Long Haul', 'A very long road with hardly any room beside it.'], b_ants: ['The Anthill', 'Hundreds of tiny enemies.'], b_isle: ['Scattered Isles', 'Small islands in the water, and two roads.'], b_solo: ['Alone', 'No towers. Only you and your hero.'], b_boss: ['Boss Parade', 'Nothing but bosses.'], b_maze: ['The Labyrinth', 'Two roads that twist in and out of each other.'], b_dark: ['Pitch Dark', 'Towers only see what is close to a tower or the hero.'] }
     },
     no: {
-      title: 'Tårnvakt', lang: 'Språk', theme: 'Tema', art: 'Tegnestil', arts: { toon: 'Tegneserie', model: '3D-modeller' }, noArt: '3D-modeller virker ikke i denne nettleseren', lives: 'Liv', gold: 'Gull', wave: 'Bølge', speed: 'Fart', pause: 'Pause', board: 'Spillbrett',
+      title: NAME, lang: 'Språk', theme: 'Tema', art: 'Tegnestil', arts: { toon: 'Tegneserie', model: '3D-modeller' }, noArt: '3D-modeller virker ikke i denne nettleseren', lives: 'Liv', gold: 'Gull', wave: 'Bølge', speed: 'Fart', pause: 'Pause', board: 'Spillbrett',
       cont: (m, w) => `Fortsett ${m}, bølge ${w}`, best: n => `Rekord: bølge ${n}`, start: n => `Start bølge ${n}`, coming: n => `Bølge ${n} kommer`,
       pick: 'Velg et tårn, og trykk der det skal stå.', next: 'Neste bølge: ', noBuild: 'Her kan du ikke bygge', early: g => `Tidlig bølge: +${g} gull`, clear: g => `Bølgen er slått: +${g} gull`,
       boss: b => `${b} kommer!`, upgrade: 'Oppgrader', max: 'Høyeste nivå', gold_: n => `${n} gull`, aim: 'Sikter på', sell: 'Selg', modes: { first: 'Første', strong: 'Sterkeste', full: 'Høyest helse', near: 'Nærmeste', heal: 'Helbredere først' }, modeTip: { first: 'den som er kommet lengst', strong: 'den som startet med mest liv', full: 'den med mest liv igjen i prosent. Bytter hele tiden', near: 'den nærmest tårnet', heal: 'helbredere, så den som er kommet lengst' },
