@@ -14,7 +14,7 @@
     en: {
       hagl: { d: 'Hits everyone in front of it. Hardest up close, but very short range.', a: ['Wide cone', 'Hits almost twice as wide'], b: ['Kickback', 'Knocks enemies back a little'] },
       bumer: { d: 'The blade cuts through the whole line, and again on its way back.', a: ['Two blades', 'Throws two, each a bit weaker'], b: ['Long throw', 'Flies further, +15% damage'] },
-      bryt: { d: 'Smashes shields and wears armour down. Ground only.', a: ['Heavy swing', 'Hits everyone close to the target'], b: ['King breaker', '+70% on heavies and bosses'] },
+      bryt: { d: 'Smashes shields, wears armour down and hits heavies and bosses harder. Ground only.', a: ['Heavy swing', 'Hits everyone close to the target'], b: ['King breaker', '+120% on heavies and bosses'] },
       luft: { d: 'Blasts flyers from far away. Can’t hit the ground at all.', a: ['Big burst', '45% wider blast'], b: ['Bring them down', 'Flyers must walk for 3 s, so all towers reach them'] },
       garn: { d: 'Holds up to three enemies still. Bosses are only slowed.', a: ['Big net', 'Holds three more'], b: ['Stinging net', 'Hurts them while they are held'] },
       brakke: { d: 'Two guards block the road. Must stand near it. Flyers and heavies pass.', a: ['Third guard', 'One more guard, and they return sooner'], b: ['Champion', 'One big guard who can hold heavies too'] },
@@ -32,7 +32,7 @@
     no: {
       hagl: { d: 'Treffer alle foran seg. Hardest tett på, men svært kort rekkevidde.', a: ['Bred spredning', 'Treffer nesten dobbelt så bredt'], b: ['Rekyl', 'Dytter fiendene litt bakover'] },
       bumer: { d: 'Bladet går gjennom hele rekken, og en gang til på vei tilbake.', a: ['To blader', 'Kaster to, litt svakere hver'], b: ['Langt kast', 'Flyr lenger, +15 % skade'] },
-      bryt: { d: 'Knuser skjold og sliter ned rustning. Bare på bakken.', a: ['Tungt slag', 'Treffer alle tett ved målet'], b: ['Kongeknuser', '+70 % på tunge og sjefer'] },
+      bryt: { d: 'Knuser skjold, sliter ned rustning og slår hardere mot tunge og sjefer. Bare på bakken.', a: ['Tungt slag', 'Treffer alle tett ved målet'], b: ['Kongeknuser', '+120 % på tunge og sjefer'] },
       luft: { d: 'Treffer flygere hardt på lang avstand. Kan ikke treffe på bakken.', a: ['Stort smell', '45 % bredere smell'], b: ['Ned på jorda', 'Flygere må gå i 3 s, så alle tårn når dem'] },
       garn: { d: 'Holder opptil tre fiender fast. Sjefer blir bare bremset.', a: ['Stort garn', 'Holder tre til'], b: ['Brennende garn', 'Skader dem mens de sitter fast'] },
       brakke: { d: 'To vakter sperrer veien. Må stå nær den. Flygere og tunge går forbi.', a: ['Tredje vakt', 'En vakt til, og de kommer fortere tilbake'], b: ['Kjempevakt', 'Én stor vakt som også stopper tunge'] },

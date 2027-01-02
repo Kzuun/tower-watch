@@ -61,20 +61,20 @@
     horn:  { cost: 100, range: 1.6, rate: 0,    dmg: 0,  boost: 0.2 },
     // Tårnene fra 1.0. open i MORE sier hvilket brett som må være slått for å få dem
     hagl:   { cost: 85,  range: 1.85, rate: 0.9, dmg: 20, air: true,  ground: true, cone: 0.55 },                       // kjegle, mest skade på kort hold
-    bumer:  { cost: 95,  range: 2.7, rate: 0.5,  dmg: 14, air: true,  ground: true, blades: 1 },                        // treffer alle på vei ut og tilbake
-    bryt:   { cost: 110, range: 2.3, rate: 0.7,  dmg: 21, air: false, ground: true, speed: 10, crack: 0.6, strip: 3 },  // bryter skjold og rustning
+    bumer:  { cost: 95,  range: 2.7, rate: 0.5,  dmg: 17, air: true,  ground: true, blades: 1 },                        // treffer alle på vei ut og tilbake
+    bryt:   { cost: 110, range: 2.3, rate: 0.7,  dmg: 24, air: false, ground: true, speed: 10, crack: 0.6, strip: 3, big: 1.4 },  // bryter skjold og rustning
     luft:   { cost: 90,  range: 3.6, rate: 0.8,  dmg: 19, air: true,  ground: false, speed: 12, splash: 1 },            // bare flygende
     garn:   { cost: 95,  range: 2.4, rate: 0.32, dmg: 6,  air: true,  ground: true, speed: 7, net: 3, hold: 1.5 },      // holder noen få fast
-    brakke: { cost: 105, range: 1.7, rate: 1,    dmg: 9,  ground: true, guards: 2, hp: 75, near: true },                // vakter som sperrer veien
+    brakke: { cost: 105, range: 1.7, rate: 1,    dmg: 9,  ground: true, guards: 2, hp: 90, near: true },                // vakter som sperrer veien
     vind:   { cost: 110, range: 2.2, rate: 0.26, dmg: 4,  air: true,  ground: true, gust: 1.1, pierce: true },          // blåser en gruppe bakover
     utkikk: { cost: 85,  range: 1.8, rate: 0,    dmg: 0,  see: 0.14, near: true },                                      // lengre rekkevidde for naboene
-    mine:   { cost: 90,  range: 1.9, rate: 0.3,  dmg: 30, air: false, ground: true, splash: 0.75, mines: 4 },            // legger feller på veien
-    strale: { cost: 130, range: 2.7, rate: 5,    dmg: 2.6, air: true, ground: true, pierce: true, heat: 3, beams: 1 },  // mer skade jo lenger den treffer samme fiende
+    mine:   { cost: 90,  range: 1.9, rate: 0.3,  dmg: 20, air: false, ground: true, splash: 0.75, mines: 4 },            // legger feller på veien
+    strale: { cost: 130, range: 2.7, rate: 5,    dmg: 3, air: true, ground: true, pierce: true, heat: 3, beams: 1 },  // mer skade jo lenger den treffer samme fiende
     gruve:  { cost: 120, range: 1.5, rate: 0,    dmg: 0,  income: 14, near: true },                                     // gull etter hver bølge
     merke:  { cost: 95,  range: 3,   rate: 0.5,  dmg: 0,  air: true,  ground: true, mark: 0.25, marks: 1, markT: 4 },   // fienden tar mer skade fra alle tårn
-    artil:  { cost: 160, range: 6.5, rate: 0.2,  dmg: 56, air: false, ground: true, speed: 6.5, splash: 1.2, min: 2 },  // nesten hele brettet, men ikke på nært hold
-    jeger:  { cost: 90,  range: 2.8, rate: 1.3,  dmg: 15, air: true,  ground: true, speed: 13, bounty: 0.35 },          // ekstra gull for dem den feller
-    sjel:   { cost: 125, range: 2.4, rate: 0.9,  dmg: 15, air: true,  ground: true, speed: 9, pierce: true, soul: 0.012, souls: 150 }, // vokser for hver fiende som faller i nærheten
+    artil:  { cost: 160, range: 6.5, rate: 0.2,  dmg: 62, air: false, ground: true, speed: 6.5, splash: 1.2, min: 2 },  // nesten hele brettet, men ikke på nært hold
+    jeger:  { cost: 90,  range: 2.8, rate: 1.3,  dmg: 17, air: true,  ground: true, speed: 13, bounty: 0.35 },          // ekstra gull for dem den feller
+    sjel:   { cost: 125, range: 2.4, rate: 0.9,  dmg: 19, air: true,  ground: true, speed: 9, pierce: true, soul: 0.02, souls: 150 }, // vokser for hver fiende som faller i nærheten
     kjempe: { cost: 450, range: 5,   rate: 0.1,  dmg: 380, air: true, ground: true, pierce: true, splash: 1.7, slam: 0.55 } // ett enormt slag, bare ett per runde
   };
   // open: brettet som må være slått. s, a og b er hva de tre særnodene i oppgraderingene gjør per poeng. aid: tårn som ikke gjør skade selv, så d styrker virkningen
@@ -111,7 +111,7 @@
     horn:  { a: s => { s.haste = 0.2; },                     b: s => { s.income = 14; } },
     hagl:   { a: s => { s.cone = 1; },                       b: s => { s.shove = 0.35; } },
     bumer:  { a: s => { s.blades = 2; s.dmg *= 0.7; },       b: s => { s.range += 1; s.dmg *= 1.15; } },
-    bryt:   { a: s => { s.splash = 0.8; },                   b: s => { s.big = 1.7; } },
+    bryt:   { a: s => { s.splash = 0.8; },                   b: s => { s.big = 2.2; } },
     luft:   { a: s => { s.splash *= 1.45; },                 b: s => { s.down = 3; } },
     garn:   { a: s => { s.net += 3; },                       b: s => { s.sting = 1.2; } },
     brakke: { a: s => { s.guards = 3; s.back = 7; },         b: s => { s.guards = 1; s.hp *= 3; s.dmg *= 2.4; s.grip = 4; } },
@@ -201,7 +201,7 @@
   const SUNS = { freeze: { more: 0.5 }, eye: { more: 0.2, range: 1.35, haste: 0.8 }, storm: { more: 0.2, every: 0.3 }, roll: { more: 0.2, speed: 5 }, fear: { more: 0.35, back: 0.6 } };
   // Utfordringer: hvor mye mer XP hver av dem gir. De kan kombineres.
   // Vanskelighetsgrad på de vanlige brettene. hp: fiendenes liv, pay: medaljer, stars: flest stjerner man kan få. Normal er slik brettene er balansert
-  const DIFF = { kid: { hp: 0.5, pay: 1, stars: 2, xp: 1.5, lives: 10 }, easy: { hp: 0.65, pay: 0.8, stars: 2 }, normal: { hp: 1, pay: 1, stars: 3 }, hard: { hp: 1.35, pay: 1.4, stars: 3 } };
+  const DIFF = { kid: { hp: 0.42, pay: 1, stars: 2, xp: 1.5, lives: 10 }, easy: { hp: 0.65, pay: 0.8, stars: 2 }, normal: { hp: 1, pay: 1, stars: 3 }, hard: { hp: 1.35, pay: 1.4, stars: 3 } };
   // Regler som brukes i dagens utfordring og ekspedisjonene. hp retter opp, så reglene gir omtrent like harde kamper
   const MODS = { swift: { hp: 0.8, speed: 1.25 }, swarm: { hp: 0.72, count: 1.6 }, giants: { hp: 1.9, count: 0.5 }, rich: { hp: 1.3, gold: 600 }, poor: { hp: 0.85, pay: 0.7 }, glass: { hp: 0.65, lives: 5, dmg: 1.5 }, sun: { hp: 1.1, sun: 0.5 }, far: { hp: 1, range: 1.3, rate: 0.85 } };
   const CHALLENGES = { life: 0.5, few: 0.25, low: 0.3, hard: 0.35 };
@@ -743,7 +743,7 @@
     return { ...low, ...top, gems: top.gems + gain, earned: top.earned + gain, done: [...new Set([...top.done, ...low.done])], best: most(top.best, low.best), stars: most(top.stars, low.stars), ch, seen: { ...low.seen, ...top.seen }, reach: spot(low) > spot(top) ? low.reach : top.reach, hero: heroSpent(low.hero) > heroSpent(top.hero) ? low.hero : top.hero || low.hero, ...bothHeroes(top, low), ...extras(top, low), at: Date.now() };
   }
   // Et brett er åpent når brettet foran, eller et senere brett, er fullført eller var åpnet før.
-  const openTo = p => Math.min(MAPS.length - 1, Math.max(MAPS.findIndex(m => m.id === p.reach), ...p.done.map(id => MAPS.findIndex(m => m.id === id) + 1)));
+  const openTo = p => Math.min(MAPS.length - 1, Math.max(0, MAPS.findIndex(m => m.id === p.reach), ...p.done.map(id => MAPS.findIndex(m => m.id === id) + 1)));
   // XP for én slått bølge. Sene bølger og sene brett gir mer.
   // far sier hvor langt ute i spillet et brett er, og styrer XP-en. Brett 1 til 7 stiger med ett om gangen, så litt roligere fra brett 8 og enda roligere etter brett 16, så treet rekker til alle 50 og runde to.
   // Runde to er de samme brettene med seigere fiender (hp2 i MAPS), og fortsetter der brett 50 slapp.

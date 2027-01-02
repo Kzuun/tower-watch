@@ -6,8 +6,11 @@ Spillet het tidligere Tower Watch (Trollvakt). Navnet spilleren ser, er `NAME` i
 
 - `engine.js`: regler, tall, bølger og baner. Bruker ikke skjermen, og kan kjøres i Node.
 - `feats.js`: achievements, utstyr til heltene og opplåsing med medaljer. Bare data og regning, uten DOM.
+- `towers-text.js`: navn, roller og oppgraderinger for de 16 nyeste tårnene, og teksten til tårnvalget og barnemodus.
 - `text.js`: all tekst på engelsk og norsk, og navnene i hvert tema.
 - `art.js`: alle tegninger for de fire temaene, laget med kode.
+- `art-towers.js` og `models-towers.js`: de 16 nyeste tårnene som tegning og 3D-modell, med skudd og det de legger på veien.
+- `deck.js`: tårnvalget, siden med alle tårnene og barnemodus.
 - `view.js` og `style.css`: skjerm, trykk, menyer, lyd og lagring.
 - `pics.js`: bildene til talentene, egenskapene og kreftene til heltene, satt sammen av små SVG-deler. Nytt talent: legg bildet i `PICS`
 - `sound.js`: alle lydene (`FX`, egne for sci-fi i `SCI`) og musikken (`TUNE`, én låt per tema), laget med WebAudio mens de spilles. Uten filen er spillet stille
@@ -21,6 +24,18 @@ Spillet het tidligere Tower Watch (Trollvakt). Navnet spilleren ser, er `NAME` i
 - `sim.js`: `node sim.js` sjekker balansen, se under.
 
 Temaene deler regler. Et nytt tema trenger navn i `text.js`, tegninger i `art.js` (`LAND`, `BASE`, `TOWER`, `FOE`) og farger i `style.css`.
+
+## Tårnene og tårnvalget
+
+24 tårn. De åtte første (`FIRST`) låses opp i treet, resten (`MORE` i `engine.js`) er gratis når brettet i `open` er slått. Før runden tar spilleren med seg 6, 7 eller 8 tårn (`SLOTS`). `suggest` velger etter fiendene på brettet til spilleren velger selv, og valget ligger i `prog.deck`. Dagens utfordring har de samme åtte for alle, og en ekspedisjon beholder valget hele veien.
+
+De nye tårnene har fem oppgraderinger hver (`EXTRA`) på siden «Tårn», utenfor treet, så den legendariske noden fortsatt bare krever treet.
+
+Nytt tårn: tall i `TOWERS` og `MORE`, spesialisering i `SPECS`, fiender det passer mot i `GOOD`, tekst i `towers-text.js`, og figur i `art-towers.js` og `models-towers.js` for alle fire temaer. Flytt aldri rekkefølgen.
+
+## Barnemodus
+
+Bryter på startskjermen (`kid` i lageret). Fem ferdigvalgte tårn, to helter, fiender med 58 % mindre liv, ti liv ekstra, 50 % mer XP til helten, og ingen kort eller oppgraderinger. Alt blir sterkere av seg selv (`kidPurse` og `kidHero` i `modes.js`). Brettene deles med vanlig modus, men vanlige stjerner stopper på to. Stjernene fra barnemodus ligger i `prog.kids`.
 
 ## Progresjon
 

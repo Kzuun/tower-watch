@@ -18,11 +18,12 @@
   const dateOf = k => new Date(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100), shift = (k, n) => { const d = dateOf(k); d.setDate(d.getDate() + n); return dayKey(d); };
   const dice = seed => { let a = seed * 2654435761 >>> 0; return () => { a = a + 0x6D2B79F5 >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
   // Oppgraderinger for en bestemt sum, kjøpt billigst først. Brukes til dagens utfordring og i barnemodus
+  const even = tech => { for (const t in E.MORE) for (const q of ['d', 'r']) { const n = Math.min(E.EXTRA[t + '_' + q].cost.length, tech['bue_' + q] || 0); if (n) tech[t + '_' + q] = n; } return tech; }; // de nye tårnene får det samme som bueskytteren
   const kit = sum => { const tech = {}; let left = sum; for (const id of ['ild', 'snipe', 'lyn', 'horn']) for (const need of chain(id)) if (!tech[need] && left >= E.TECH[need].cost[0]) { tech[need] = 1; left -= E.TECH[need].cost[0]; }
-    for (;;) { const id = Object.keys(E.TECH).filter(id => E.techCost(tech, id) && E.techOpen(tech, id)).sort((a, b) => E.techCost(tech, a) - E.techCost(tech, b))[0], c = id && E.techCost(tech, id); if (!id || c > left) return tech; left -= c; tech[id] = (tech[id] || 0) + 1; } };
+    for (;;) { const id = Object.keys(E.TECH).filter(id => E.techCost(tech, id) && E.techOpen(tech, id)).sort((a, b) => E.techCost(tech, a) - E.techCost(tech, b))[0], c = id && E.techCost(tech, id); if (!id || c > left) return even(tech); left -= c; tech[id] = (tech[id] || 0) + 1; } };
   const KIT = { ...kit(3200), lv5: 1 };
   // Barnemodus: oppgraderingene og helten vokser av seg selv etter hvor langt ut brettet (i, fra 0) ligger
-  const kidPurse = i => Math.round(12 * (i + 1) + 14 * i * i), kidHero = i => { const n = Math.min(70, Math.round(i * 1.6)), q = k => Math.min(20, Math.floor(n * k)); return { dmg: q(0.35), hp: q(0.35), rate: q(0.2), move: q(0.1), t: ['w', 'w', 'w', 'w', 'w', 'w', 'w'].slice(0, Math.floor((q(0.35) * 2 + q(0.2) + q(0.1)) / 10)) }; };
+  const kidPurse = i => Math.round(40 * (i + 1) + 15 * i * i), kidHero = i => { const n = Math.min(70, Math.round(i * 2.6)), q = k => Math.min(20, Math.floor(n * k)); return { dmg: q(0.35), hp: q(0.35), rate: q(0.2), move: q(0.1), t: ['w', 'w', 'w', 'w', 'w', 'w', 'w'].slice(0, Math.floor((q(0.35) * 2 + q(0.2) + q(0.1)) / 10)) }; };
   function chain(id) { const out = [], go = k => { for (const q of E.TECH[k].need || []) go(E.needOf(q)[0]); if (!out.includes(k)) out.push(k); }; go(id); return out; }
   const KITHERO = { dmg: 6, hp: 5, rate: 5, move: 4, t: ['w', 'w'] };
   const DAILY = { dalen: 41, enga: 50, fjellet: 41, skogen: 32, elva: 32, kysten: 28, krysset: 47, kanalen: 30, fjorden: 28, spiralen: 39, tvilling: 16, ruinene: 18, myra: 32, passet: 30, sjoene: 23, porten: 23, bekken: 39, lunden: 34, broen: 47, taarnet: 36, sletta: 34, kleiva: 26, tunet: 36, gaffelen: 16 };
