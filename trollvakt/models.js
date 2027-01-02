@@ -408,12 +408,12 @@
     horn_a: (m, v) => { for (const s of [1, -1]) { m.add('tube', .38 * s, .16, .13, .28, .28, .26, GEAR[TH][0]).add('tube', .38 * s, .16, .27, .29, .29, .03, '#f3ead2').add('ring', .38 * s, .16, .25, .31, .31, .3, GOLD, M); const k = Math.abs(sin(v.t * 6 + s)); m.rod([.24 * s, .06, .5 + k * .1], [.36 * s, .16, .32 + k * .14], .016, WOOD).add('ball', .36 * s, .16, .32 + k * .14, .05, .05, .05, BONE); } },
     horn_b: (m, v) => { m.add('box', -.34, .26, .1, .32, .22, .2, WOOD).add('box', -.34, .26, .12, .06, .235, .2, GOLD, M).add('ball', -.34, .26, .2, .27, .18, .1, GOLD, { g: 1, e: .15 }); for (let i = 0; i < 9; i++) m.add('tube', .2 + (hash(i) - .5) * .3, .36 + (hash(i + 4) - .5) * .24, .03 + (i % 3) * .045, .13, .13, .035, GOLD, { g: 1, e: .15, rx: (hash(i + 8) - .5) * .5 }); }
   };
-  let GROW = true, JUICE = true;
+  let GROW = true, JUICE = true; const SHOT = {}, LAID = {}; // fylles av models-towers.js
   function tower(m, theme, type, lv, spec, yaw, v) {
     if (type === 'ild' && theme === 'medieval') v = { ...v, t: v.t * .5 }; // varm olje bobler og brenner roligere enn bålene
     TH = theme; S = GROW ? lv > 3 ? 2 : lv > 1 ? 1 : 0 : 0; const h = pad(m, theme, lv, spec, v.t), s = (.82 + lv * .03), k = theme + '_' + type;
     if (GROW && spec) { m.push(0, 0, h); SPEC[type + '_' + spec](m, v); m.pop(); }
-    v = { ...v, spec }; m.push(0, 0, h, FACE[type] && k !== 'scifi_ild' ? (type === 'horn' ? 1.1 : theme === 'orc' || theme === 'medieval' && type === 'lyn' ? yaw : 1.2) : yaw, 0, 0, s); if (v.w) m.squash(1 + v.w, 1 - v.w); if (S && PLUS[k]) PLUS[k](m, v); TOWER[theme][type](m, v); m.pop(); S = 0;
+    v = { ...v, spec }; m.push(0, 0, h, (FACE[type] && k !== 'scifi_ild' || FACE[k]) ? (type === 'horn' ? 1.1 : theme === 'orc' || theme === 'medieval' && type === 'lyn' ? yaw : 1.2) : yaw, 0, 0, s); if (v.w) m.squash(1 + v.w, 1 - v.w); if (S && PLUS[k]) PLUS[k](m, v); TOWER[theme][type](m, v); m.pop(); S = 0;
     if (lv > 5) { // det legendariske tårnet: gullkuler rundt foten og en krone som svever over
       for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 + v.t * .7; m.add('ball', cos(a) * .56, sin(a) * .56, .2 + sin(v.t * 2 + i * 2) * .07, .14, .14, .14, '#ffd23f', { e: .8, g: 1 }); }
       const z = h + 1.42 + sin(v.t * 2.2) * .04; m.add('tube', 0, 0, z, .46, .46, .12, '#ffc62e', { e: .45, g: 1 }); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + v.t * .5; m.add('ball', cos(a) * .2, sin(a) * .2, z + .16, .1, .1, .18, '#ffe27a', { e: .7, g: 1 }); }
@@ -516,7 +516,7 @@
       draw(game, theme, dt, cam, ghost, rank, feel, splats) { // feel: hvordan hvert tårn beveger seg nå, se view.js
         const foes = game.s.foes;
         const s = game.s, t = s.time, held = game.sunny('freeze'); m.reset();
-        for (const q of s.towers) { const since = t - q.last, st = game.stats(q), r = Math.min(1, since * Math.max(.6, st.rate || 1) * 1.15), g = feel && feel.get(q.id) || {}, v = { t: t + q.id, k: ease.kick(since, .36), q: Math.max(0, 1 - since * 2.6), d: r * r * (3 - 2 * r), lv: q.lv, tip: g.tip, w: JUICE ? ease.wobble(since) * ({ stein: .09, snipe: .07 }[q.type] || .045) : 0 }; m.push(q.x, (q.y + .06) / GL.SE, 0); if (g.pop != null && g.pop !== 1) m.squash(Math.max(.02, g.pop), Math.max(.02, g.pop + (g.pop - 1) * .6)); tower(m, theme, q.type, q.lv, q.spec, turn('t' + q.id, q.last < 0 ? 1.0 : Math.atan2(sin(q.aim), cos(q.aim)), dt, 14), v); m.pop(); }
+        for (const q of s.towers) { const since = t - q.last, st = game.stats(q), r = Math.min(1, since * Math.max(.6, st.rate || 1) * 1.15), g = feel && feel.get(q.id) || {}, v = { t: t + q.id, k: ease.kick(since, .36), q: Math.max(0, 1 - since * 2.6), d: r * r * (3 - 2 * r), lv: q.lv, hot: q.hot, souls: q.souls, tip: g.tip, w: JUICE ? ease.wobble(since) * ({ stein: .09, snipe: .07 }[q.type] || .045) : 0 }; m.push(q.x, (q.y + .06) / GL.SE, 0); if (g.pop != null && g.pop !== 1) m.squash(Math.max(.02, g.pop), Math.max(.02, g.pop + (g.pop - 1) * .6)); tower(m, theme, q.type, q.lv, q.spec, turn('t' + q.id, q.last < 0 ? 1.0 : Math.atan2(sin(q.aim), cos(q.aim)), dt, 14), v); m.pop(); }
         if (ghost) { m.tint = ghost.ok ? null : { c: [.9, .1, .06], k: .75 }; m.push(ghost.x, (ghost.y + .06) / GL.SE, 0); tower(m, theme, ghost.type, ghost.lv || 0, null, 1, { t, k: 0, d: 1 }); m.pop(); m.tint = null; }
         const now = new Map(); for (const f of foes) { if (f.y > -.5) { const a = turn('f' + f.id, Math.atan2(f.dy, f.dx), dt, 9), b = bank; foe(f, theme, t, held, a, { bank: b, amp: walk('f' + f.id, held || f.stunT > t || !f.v ? 0 : 1, dt) }); } now.set(f.id, f); }
         if (last) for (const [id, f] of last) if (!now.has(id)) { if (!f.out && !f.cut && f.y > -.4 && dead.length < 24) dead.push({ f: { ...f, v: 0 }, at: t, a: ang.get('f' + id) || 0 }); ang.delete('f' + id); gait.delete('f' + id); }
@@ -525,6 +525,7 @@
         for (const u of s.units) { m.push(u.x, u.y / GL.SE, 0, u.wall ? (u.aim || 0) + PI : turn('u' + u.id, u.aim || 0, dt, 12), 0, 0, u.wall ? .95 : .68 * (u.big ? 1.3 : Math.min(1.5, Math.max(.72, Math.sqrt(u.size || 1))))); (u.wall ? wall : u.bone ? helper : soldier)(m, theme, { ph: u.bone ? t * 10 + u.id : 0, amp: walk('u' + u.id, u.walk ? 1 : 0, dt), t: t + u.id, k: t - u.last < .12 ? ease.lunge((t * 2 + u.id * .37) % 1) * 1.1 : 0 }); if (u.rage > t) m.add('ring', 0, 0, .04, .9, .9, .4, '#eaffda', { e: .9 }); m.pop(); }
         for (const q of s.guns || []) { m.push(q.x, (q.y + .06) / GL.SE, 0, 0, 0, 0, q.end - t < 1 ? Math.max(.2, q.end - t) : 1.1); gun(m, theme, { a: turn('g' + q.id, q.aim, dt, 14), k: ease.kick(t - q.last, .26) }); m.pop(); }
         for (const q of s.rolls) { m.push(q.x, (q.y + .06) / GL.SE, 0, q.aim || 0, 0, 0, 1); boulder(m, theme, { t }); m.pop(); }
+        const P = (x, y, z, f, a = 0) => { m.push(x, y / GL.SE, z, a); f(m); m.pop(); }; for (const q of s.mines) LAID.mine(m, P, q, t, theme); for (const q of s.blades) LAID.blade(m, P, q, t, theme); for (const q of s.slams) LAID.slam(m, P, q, t, theme); for (const f of s.foes) if (f.netted > t && f.hp > 0 && !f.under) LAID.snare(m, P, f, t, theme);
         for (const p of s.shots) shot(p, theme, t);
         for (const o of s.oil) o.k === 'fire' ? lump(o, t) : o.k === 'cold' ? gob(o, theme, t) : o.k === 'laser' ? 0 : oil(o, t); // laserstrålen tegnes oppå av view.js
         for (const q of s.fields) q.k === 'cold' ? pool(q, theme, t) : field(q, t);
@@ -583,6 +584,7 @@
       for (let i = 0; i < 5; i++) { const v = i * 1.257 + q.id, d = g * (.85 + hash(q.id + i) * .45); m.add('ball', cos(v) * d, sin(v) * d, .008, g * .6, g * .5, .025, i % 2 ? a : b, o); } m.pop();
     }
     function shot(p, theme, t) {
+      if (SHOT[p.type]) { const k = Math.min(1, p.gone / p.full), h = p.type === 'artil' ? 2.6 : p.type === 'garn' ? .6 : 0; m.push(p.x, (p.y + .3 * (1 - k)) / GL.SE, .65 - k * .2 + sin(k * PI) * h, Math.atan2((p.ty - p.y) / GL.SE, p.tx - p.x), 0, 0, 1); SHOT[p.type](m, t, theme, k, Math.min(p.gone, .8)); m.pop(); return; }
       const k = Math.min(1, p.gone / p.full), sci = theme === 'scifi', z = p.type === 'stein' ? .5 + sin(k * PI) * 1.4 - k * .4 : .52 - k * .14, y = p.y + .3 * (1 - k), a = Math.atan2((p.ty - p.y) / GL.SE, p.tx - p.x), c = p.type === 'stein' ? cos(k * PI) : 0, far = Math.min(1, p.full / 2), up = p.type === 'bue' && !sci ? sin(k * PI) * .3 * far : 0, tilt = up ? -cos(k * PI) * .3 * far : 0, len = Math.min(p.gone, p.type === 'snipe' ? 1.5 : .8);
       m.push(p.x, y / GL.SE, z + up + .1, a, tilt, 0, 1);
       if (p.type === 'bue' || p.type === 'snipe') { const w = p.type === 'snipe' ? .03 : .018; m.rod([-len, 0, 0], [-.2, 0, 0], w, sci ? (p.type === 'snipe' ? '#ff9ac0' : '#9ffcff') : '#fff6d8', 'cone', { e: .8 }); }
@@ -597,5 +599,7 @@
     }
     return api;
   }
-  root.TowerModels = { create, set grow(q) { GROW = q; }, set juice(q) { JUICE = q; } };
+  // Byggeklossene, til models-towers.js som lager de seksten nyeste tårnene
+  const kit = { human, arch, mage, turret, cauldron, bow, staff, axe, sword, spear, shield, banner, fire, bubbles, hash, GEAR, FACE, TOWER, SPEC, SHOT, LAID, foe: (m, th, k, v) => FOE[th][k](m, v), get S() { return S; }, get TH() { return TH; } };
+  root.TowerModels = { kit, create, set grow(q) { GROW = q; }, set juice(q) { JUICE = q; } };
 })(self);

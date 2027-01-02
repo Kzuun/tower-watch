@@ -38,7 +38,7 @@
     ['less', 'fight', 30, 1, (p, n) => n.few, 'Less Is More', 'Win a level after building four towers or fewer.', 'Mindre er mer', 'Vinn et brett der du bygger høyst fire tårn.'],
     ['build', 'craft', 10, 100, (p, n) => n.built, 'Builder', 'Build 100 towers.', 'Byggherre', 'Bygg 100 tårn.'],
     ['top', 'craft', 15, 1, (p, n) => n.top, 'Top of the Line', 'Upgrade a tower to the highest level, 6.', 'På topp', 'Oppgrader et tårn til høyeste nivå, 6.'],
-    ['house', 'craft', 20, 1, (p, n) => n.house, 'Full House', 'Build all eight kinds of tower on one level.', 'Fullt hus', 'Bygg alle åtte tårntypene på ett brett.'],
+    ['house', 'craft', 20, 1, (p, n) => n.house, 'Full House', 'Build six kinds of tower on one level.', 'Fullt hus', 'Bygg seks slags tårn på ett brett.'],
     ['step', 'craft', 5, 1, nodes, 'First Step', 'Get your first upgrade.', 'Første steg', 'Skaff deg din første oppgradering.'],
     ['grow', 'craft', 30, 50, nodes, 'Growing Strong', 'Get 50 upgrades in the tree.', 'Vokser seg sterk', 'Skaff 50 oppgraderinger i treet.'],
     ['tree', 'craft', 100, every, nodes, 'The Whole Tree', 'Fill the whole upgrade tree.', 'Hele treet', 'Fyll hele oppgraderingstreet.'],
@@ -68,7 +68,7 @@
     if (s.mode === 'test' || s.mode === 'own' || s.mode && (e.e === 'win' || e.e === 'lose')) return; // trening og egne brett teller ikke, og seirene i de andre modusene telles for seg
     if (e.e === 'undo') add(p, 'built', -1);
     else if (e.e === 'kill') { add(p, 'kill'); more(p, 'foe', e.type); if (e.type === 'konge' && !e.mini && e.boss) more(p, 'king', e.boss); if (e.type === 'konge' && !e.mini) { add(p, 'boss'); } if (e.type === 'konge' && ['hero', 'hit', 'men', 'sun'].includes(e.by)) add(p, 'hboss'); }
-    else if (e.e === 'build') { if (e.made) { add(p, 'built'); if (Object.keys(s.made || {}).length >= 8) add(p, 'house'); } if (e.lv >= 5) add(p, 'top'); if (e.spec) mark(p, 'spec', e.spec); }
+    else if (e.e === 'build') { if (e.made) { add(p, 'built'); if (Object.keys(s.made || {}).length >= 6) add(p, 'house'); } if (e.lv >= 5) add(p, 'top'); if (e.spec) mark(p, 'spec', e.spec); }
     else if (e.e === 'card' && e.hard) add(p, 'hard'); else if (e.e === 'dug') add(p, 'dig'); else if (e.e === 'used') add(p, 'pow');
     else if (e.e === 'lose') mark(p, 'lost', E.keyOf(s.map, s.round));
     else if (e.e === 'win') {
