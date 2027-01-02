@@ -105,24 +105,45 @@
     const faces = () => menu.querySelectorAll('canvas[data-k]').forEach(q => { const k = q.dataset.k, b = k.startsWith('k_') && k.slice(2); c.ink(q, d => c.face(d, b ? 'konge' : k, undefined, undefined, b || undefined)); });
 
     // ---------- landsbyen ----------
-    let spot = 'v_fire', clock = 0, drawn = 0;
+    // Landsbyen er større enn skjermen, og kameraet følger helten. Et trykk på bakken eller en bygning får helten til å gå dit, og piltastene virker også.
+    let spot = 'v_fire', clock = 0, drawn = 0, me = null, cam = null, far = false, mark = null, pop = null, hold = null; const keys = new Set(), KEY = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] };
+    const lens = (w, h) => far ? Math.min(w / VI.W, h / VI.H) : Math.min(3, Math.max(w / VI.W, h / VI.H, Math.min(w / 330, h / 380)));
     function showVillage(pick) {
-      const T = c.T, X = T.vil, P = c.P, list = FE.VILLAGE, have = list.filter(v => built(v.id)).length; if (pick) spot = pick; else if (built(spot) && have < list.length) spot = (list.find(v => !built(v.id) && P.gems >= v.price) || list.find(v => v.id === spot)).id; from = null; c.news('village');
-      if (!c.demo) c.showStart(); open(`<div class="tv-top"><h2>${village()}</h2>${medals()}</div><div class="tv-vil"><div><canvas role="img" aria-label="${village()}"></canvas>${list.map(v => `<button type="button" data-a="x-spot" data-v="${v.id}" aria-pressed="${v.id === spot}" aria-label="${vname(v.id)}${built(v.id) ? '' : ', ' + T.medals(v.price)}" class="${built(v.id) ? 'own' : P.gems >= v.price ? 'ok' : ''}" style="left:${v.at[0]}%;top:${v.at[1]}%">${built(v.id) ? '' : `<span>${c.ICON.medal}${v.price}</span>`}</button>`).join('')}</div></div><div class="tv-vsheet"></div>`);
-      menu.firstChild.classList.add('tv-list', 'tv-village'); drawn = 0; paint(); sheet();
+      const T = c.T, P = c.P, list = FE.VILLAGE; if (pick) spot = pick; from = null; c.news('village'); if (!me) me = VI.walker(); keys.clear(); hold = null;
+      if (!c.demo) c.showStart(); open(`<div class="tv-top"><h2>${village()}</h2>${medals()}</div><div class="tv-vil" tabindex="0" role="group" aria-label="${village()}"><canvas aria-hidden="true"></canvas><div class="tv-pins">${list.map(v => { const [x, y] = VI.PIN[v.id], own = built(v.id); return `<button type="button" data-a="x-spot" data-v="${v.id}" aria-pressed="${v.id === spot}" aria-label="${vname(v.id)}${own ? '' : ', ' + T.medals(v.price)}" class="${own ? 'own' : P.gems >= v.price ? 'ok' : ''}" style="left:calc(var(--z)*${x}px);top:calc(var(--z)*${y}px)"><span>${own ? vname(v.id) : `${c.ICON.medal}${v.price}`}</span></button>`; }).join('')}</div><button type="button" class="tv-zoom" data-a="x-far"></button></div><div class="tv-vsheet"></div>`);
+      menu.firstChild.classList.add('tv-list', 'tv-village'); drawn = 0; if (!far) cam = null; const q = $('.tv-vil'); lensBtn();
+      const aim = e => { const r = q.getBoundingClientRect(); me.go((e.clientX - r.left - r.width / 2) / cam.z + cam.x, (e.clientY - r.top - r.height / 2) / cam.z + cam.y); };
+      q.addEventListener('pointerdown', e => { if (e.button || !cam || e.target.closest('button')) return; e.preventDefault(); q.focus({ preventScroll: true }); aim(e); const g = me.path[me.path.length - 1]; if (g) mark = [...g, 0]; if (far) { far = false; lensBtn(); return; } hold = { x: e.clientX, y: e.clientY, clientX: e.clientX, clientY: e.clientY, at: 0 }; try { q.setPointerCapture(e.pointerId); } catch (x) { /* pekeren er alt sluppet */ } });
+      q.addEventListener('pointermove', e => { if (hold) { hold.clientX = e.clientX; hold.clientY = e.clientY; if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 12) hold.on = true; } });
+      for (const k of ['pointerup', 'pointercancel']) q.addEventListener(k, () => { hold = null; });
+      q.addEventListener('keydown', e => { if (KEY[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { keys.add(e.key); e.preventDefault(); e.stopPropagation(); } }); q.addEventListener('keyup', e => keys.delete(e.key)); q.addEventListener('blur', () => keys.clear());
+      q.addEventListener('scroll', () => { q.scrollLeft = q.scrollTop = 0; }); // en knapp utenfor bildet kan få fokus
+      steer = aim; paint(); sheet();
     }
+    let steer = null; // går mot fingeren mens den holdes nede
+    const lensBtn = () => { const b = $('.tv-vil .tv-zoom'); if (!b) return; const t = far ? c.T.zoomIn : c.T.vil.map; b.setAttribute('aria-label', t); b.title = t; b.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15.500 15.500L22 22M7 10h6${far ? 'M10 7v6' : ''}"/></svg>`; $('.tv-vil').classList.toggle('far', far); };
     function sheet() {
       const T = c.T, X = T.vil, P = c.P, v = FE.VILLAGE.find(v => v.id === spot), own = built(spot), have = FE.VILLAGE.filter(v => built(v.id)).length;
       menu.querySelectorAll('[data-a=x-spot]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === spot));
-      $('.tv-vsheet').innerHTML = `<div class="tv-node" aria-live="polite"><strong>${vname(spot)}</strong><span>${own ? X.built : X.place}</span><p>${X[spot][1]}</p><p class="tv-rule">${have === FE.VILLAGE.length ? X.all : have ? X.count(have, FE.VILLAGE.length) : X.text}${!own && P.gems < v.price ? ` ${T.bonusNo}.` : ''}</p></div><div class="tv-row">${btn('home', T.back)}${own ? v.work ? q2('x-enter', X.enter, 'go') : '' : q2('x-build', `${X.build}<small>${c.ICON.medal} ${v.price}</small>`, 'go', '', P.gems < v.price)}</div>`;
+      $('.tv-vsheet').innerHTML = `<div class="tv-node" aria-live="polite"><strong>${vname(spot)}</strong><span>${own ? X.built : X.place}</span><p>${X[spot][1]}</p><p class="tv-rule">${have === FE.VILLAGE.length ? X.all : have ? X.count(have, FE.VILLAGE.length) : X.text}${have === FE.VILLAGE.length ? '' : (have ? '. ' : ' ') + X.walk}${!own && P.gems < v.price ? ` ${T.bonusNo}.` : ''}</p></div><div class="tv-row">${btn('home', T.back)}${own ? v.work ? q2('x-enter', X.enter, 'go') : '' : q2('x-build', `${X.build}<small>${c.ICON.medal} ${v.price}</small>`, 'go', '', P.gems < v.price)}</div>`;
     }
-    function paint() {
-      const q = $('.tv-vil canvas'); if (!q) return; const b = q.parentNode.parentNode, w = Math.min(b.clientWidth, b.clientHeight * VI.W / VI.H, 760), d = Math.min(2, root.devicePixelRatio || 1), P = c.P; if (!w) return; const px = Math.round(w * d); if (q.width !== px) { q.width = px; q.height = Math.round(px * VI.H / VI.W); q.parentNode.style.width = w + 'px'; }
-      const hero = id => { const r = c.rankOf(c.build(id), id); return { cls: id, gear: r.gear, L: r.L, way: r.way }; }, o = { theme: c.theme, own: new Set((P.own || []).filter(k => k.startsWith('v_'))), t: clock, calm: c.calm, dyes: c.DYES, hero: hero(c.who()), heroes: Object.keys(E.HEROES).filter(id => E.heroOpen(P, id)).map(hero) };
-      c.ink(q, e => { const z = q.width / VI.W; e.scale(z, z); VI.draw(e, o); });
+    function paint(dt = 0) {
+      const q = $('.tv-vil canvas'); if (!q) return; const b = q.parentNode, w = b.clientWidth, h = b.clientHeight, d = Math.min(2, root.devicePixelRatio || 1), P = c.P; if (!w || !h) return; const px = Math.round(w * d), py = Math.round(h * d); if (q.width !== px || q.height !== py) { q.width = px; q.height = py; }
+      // Kameraet glir etter helten, men aldri utenfor landsbyen
+      const z = lens(w, h), k = cam && !c.calm ? 1 - Math.exp(-dt * 6) : 1, lim = (v, half, max) => half * 2 >= max ? max / 2 : Math.max(half, Math.min(max - half, v)); if (!cam) cam = { x: me.x, y: me.y - 20, z }; cam.z += (z - cam.z) * k; if (Math.abs(cam.z - z) < .002) cam.z = z; cam.x += (me.x - cam.x) * k; cam.y += (me.y - 20 - cam.y) * k; cam.x = lim(cam.x, w / 2 / cam.z, VI.W); cam.y = lim(cam.y, h / 2 / cam.z, VI.H);
+      const pins = $('.tv-pins'); pins.style.setProperty('--z', cam.z.toFixed(4)); pins.style.transform = `translate(${(w / 2 - cam.x * cam.z).toFixed(1)}px,${(h / 2 - cam.y * cam.z).toFixed(1)}px)`;
+      const hero = id => { const r = c.rankOf(c.build(id), id); return { cls: id, gear: r.gear, L: r.L, way: r.way }; }, o = { theme: c.theme, own: new Set((P.own || []).filter(k => k.startsWith('v_'))), t: clock, calm: c.calm, dyes: c.DYES, hero: hero(c.who()), heroes: Object.keys(E.HEROES).filter(id => id !== c.who() && E.heroOpen(P, id)).map(hero), me, mark, pop, view: { x: cam.x, y: cam.y, z: cam.z * d, w: px, h: py } };
+      c.ink(q, e => VI.draw(e, o));
     }
-    // Kalles fra bildeløkka. Landsbyen tegnes høyst 30 ganger i sekundet
-    function tick(dt) { if (!$('.tv-vil')) return; clock += dt; if (c.calm || clock - drawn < .032) return; drawn = clock; paint(); }
+    // Kalles fra bildeløkka. Går helten, tegnes hvert bilde, ellers høyst 30 i sekundet
+    function tick(dt) {
+      if (!$('.tv-vil') || !me) return; if (!c.calm || me.walk) clock += dt; if (mark) mark[2] += dt; if (pop && (pop[1] += dt) > 1.4) pop = null;
+      if (hold && hold.on && (hold.at -= dt) <= 0) { hold.at = .12; steer(hold); mark = null; }
+      const was = me.walk; if (keys.size) { let x = 0, y = 0; for (const k of keys) { x += KEY[k][0]; y += KEY[k][1]; } me.push(x, y, dt); } else if (was && !me.path.length) me.walk = false;
+      const there = me.step(dt); if (me.walk) { const p = me.prints, l = p[p.length - 1]; if (!l || Math.hypot(l[0] - me.x, l[1] - me.y) > 12) { p.push([me.x, me.y, clock, (l ? l[3] : 0) + 1]); if (p.length > 24) p.shift(); } }
+      if (there || keys.size || was && !me.walk) { const n = me.near(); if (n && n !== spot && !me.goal) { spot = n; sheet(); } me.goal = null; }
+      const moving = me.walk || was || cam && Math.hypot(me.x - cam.x, me.y - 20 - cam.y) > 1 && Math.abs(cam.z - lens($('.tv-vil').clientWidth, $('.tv-vil').clientHeight)) > .001; if (!moving && (c.calm || clock - drawn < .032)) return; paint(Math.max(dt, clock - drawn)); drawn = clock;
+    }
     function resize() { if ($('.tv-vil')) paint(); if ($('.tv-ed')) drawEd(); }
     const enter = id => { if (id === 'v_forge') c.showGear(); else if (id === 'v_hall') showHall(); else if (id === 'v_tower') showTower(); else if (id === 'v_yard') showYard(); };
     function showTower() {
@@ -171,7 +192,7 @@
       else if (a === 'x-own') showOwn(); else if (a === 'x-make') showEditor(''); else if (a === 'x-paste') showPaste(); else if (a === 'x-run') runOwn(v); else if (a === 'x-edit') showEditor(v); else if (a === 'x-copy') copy(v, b); else if (a === 'x-del') c.ask(c.T.own.delT, c.T.own.delText, c.T.own.del, () => { MO.dropMap(c.P, v); c.keepProg(); showOwn(); }, showOwn);
       else if (a === 'x-tool') { ed.tool = v; menu.querySelectorAll('[data-a=x-tool]').forEach(q => q.setAttribute('aria-pressed', q.dataset.v === v)); drawEd(); tell(); } else if (a === 'x-edback') { if (ed.route.length > 2) ed.route.pop(); else ed.route = []; drawEd(); tell(); } else if (a === 'x-wipe') { ed = { ...blank(), old: ed.old, waves: ed.waves, tag: ed.tag, like: ed.like }; showEditor(); }
       else if (a === 'x-save') { if (keepMap()) tell(c.T.ed.saved); } else if (a === 'x-test') { const code = keepMap(); if (code) runOwn(code, () => showEditor()); }
-      else if (a === 'x-codex') { c.news('codex'); showCodex(); } else if (a === 'x-village') showVillage(); else if (a === 'x-spot') { spot = v; sheet(); } else if (a === 'x-build') { if (FE.unlock(c.P, spot)) { c.keepProg(); c.snd('win', true); showVillage(spot); focus('.tv-vsheet .go'); } } else if (a === 'x-enter') enter(spot);
+      else if (a === 'x-codex') { c.news('codex'); showCodex(); } else if (a === 'x-village') showVillage(); else if (a === 'x-spot') { spot = v; me.to(v); if (far) { far = false; lensBtn(); } sheet(); } else if (a === 'x-far') { far = !far; lensBtn(); paint(); } else if (a === 'x-build') { if (FE.unlock(c.P, spot)) { c.keepProg(); c.snd('win', true); pop = [spot, 0]; showVillage(spot); focus('.tv-vsheet .go'); } } else if (a === 'x-enter') enter(spot);
       else if (a === 'x-tower') showTower(); else if (a === 'x-pupil') { pupil = v; showYard(); focus(`[data-v=${v}]`); } else if (a === 'x-train') train();
       else if (a === 'x-foe') { foe = v; const t = $('.tv-who').scrollTop; showSend(); $('.tv-who').scrollTop = t; focus(`[data-v=${v}]`); } else if (a === 'x-many') { many = +v; showSend(); } else if (a === 'x-send') { const boss = foe.startsWith('k_'); c.game.send(boss ? 'konge' : foe, boss ? 1 : many, boss ? foe.slice(2) : null, MO.yardPower(like)); c.close(); }
     }

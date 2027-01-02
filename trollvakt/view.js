@@ -115,13 +115,17 @@
     const acc = opt.account || null;
     let P, node = 'camp', dirty = false, refunded = 0, renamed = store.v !== 25 && store.prog.earned > 0; store.v = 25;
     // Framgang fra det første treet flyttes over: brukte XP gis tilbake
-    const adopt = q => { const had = q.gems || 0; P = store.prog = E.moreMaps(E.upgradeProgress(q)); if (!P.hstars) P.hstars = { kriger: { ...P.stars } }; if (P.gems > had) refunded = P.gems - had; if (ON.feats) FE.check(P); }; // det som er nådd før, merkes uten beskjeder
+    let ready = false, late = 0; // late: XP for prestasjoner som var nådd før de ga XP
+    const adopt = q => { const had = q.gems || 0; P = store.prog = E.moreMaps(E.upgradeProgress(q)); if (!P.hstars) P.hstars = { kriger: { ...P.stars } }; if (P.gems > had) refunded = P.gems - had; if (ON.feats) { FE.check(P); if (ready) late += cash(); } }; // det som er nådd før, merkes uten beskjeder
     adopt(store.prog);
     const fresh5 = () => ({ dmg: 0, hp: 0, rate: 0, move: 0, t: [] }), HEROES = Object.keys(E.HEROES);
     // Helten spilleren har valgt, og helten som vises på heltesiden
     const who = () => HEROES.includes(store.hero) && E.heroOpen(P, store.hero) ? store.hero : 'kriger'; let view5 = null;
     const build = (id = who()) => id === 'kriger' ? P.hero = P.hero || fresh5() : (P.heroes = P.heroes || {})[id] = P.heroes[id] || fresh5(), purse = (id = who()) => (P.hxp || {})[id] || 0;
     const pay = (id, n) => { P.hxp = { ...P.hxp, [id]: purse(id) + n }; };
+    // Prestasjonene gir like mye XP som poengene de er verdt, én gang hver, til helten som kjemper eller er valgt
+    const cash = () => { if (!ON.feats || !ON.path || !ON.hero) return 0; const n = FE.cash(P), id = game && !demo && !game.mode ? game.s.cls : who(); if (n) { pay(id, n); P.hgot = { ...P.hgot, [id]: ((P.hgot || {})[id] || 0) + n }; } return n; };
+    const reward = () => { const got = FE.check(P); cash(); return got; }, featText = q => `${T.achNew(q[store.lang][0])}${ON.path && ON.hero ? ` +${q.pts} XP.` : ''}`;
     const hname = (id = who(), big) => { const q = id === 'kriger' ? N.hero : N.heroes[id]; return big ? q[0].toUpperCase() + q.slice(1) : q; }, lore = id => ({ ways: T.ways, talents: T.talents, ...T.heroes5[id] });
     const rankOf = (b, cls = 'kriger', gear) => ({ L: gear && gear.plain || (ON.path ? E.heroLevel(b) : 1), way: ON.path ? E.heroWay(b) : '', cls, gear: gear || FE.lookOf(P, cls), dyes: DYES });
     const title = k => N.kings[k] || N.f.konge[0], nearBoss = e => { const f = game.s.foes.filter(f => f.type === 'konge').sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0]; return title(f && f.boss); };
@@ -212,7 +216,7 @@
     const tell = (k, b) => { if (!told[k]) { told[k] = 1; toast(T[k](b)); } };
     // Nye achievements vises som en beskjed, én om gangen
     let newFeat = 0, feats = [], featT = 0;
-    function praise(dt) { if (!ON.feats || demo) return; if (newFeat && (featT -= dt) <= 0) { newFeat = 0; featT = .5; const got = FE.check(P); if (got.length) { feats.push(...got); keepProg(); } } if (feats.length && toastT <= 0) { toast(T.achNew(feats.shift()[store.lang][0]), 3.500); snd('win'); } }
+    function praise(dt) { if (!ON.feats || demo) return; if (newFeat && (featT -= dt) <= 0) { newFeat = 0; featT = .5; const got = reward(); if (got.length) { feats.push(...got); keepProg(); } } if (feats.length && toastT <= 0) { toast(featText(feats.shift()), 3.500); snd('win'); } }
     // Navnene på sjefene i en bølge
     const kings = (n, count) => Array.from({ length: count }, (_, i) => title(game.kingAt(n, i)));
     const rubble = q => q === 'S' ? A.LAND[theme].rock[1] : { troll: '#2f7d4f', orc: '#d9772b', scifi: '#4fd6d2', medieval: '#f4fafc' }[theme];
@@ -509,12 +513,12 @@
       else if (a === 'advice') { const id = b.dataset.n; showStart(); node = id; cam = null; G = NEAR; showTech(); }
       else if (a === 'path') showHero();
       else if (a === 'skill' || a === 'perk') { spotH = a === 'skill' ? b.dataset.k : [b.dataset.w, +b.dataset.i]; heroSheet(); }
-      else if (a === 'train') { const h = build(), c = E.heroCost(h), was = E.heroLevel(h), open = E.talentsOpen(h); if (c && c <= purse() && h[spotH] < E.PATH.each) { pay(who(), -c); h[spotH]++; keepProg(); snd(E.heroLevel(h) > was ? 'level' : 'build', true); if (E.heroLevel(h) > was) glowH = 1; if (ON.feats) FE.check(P); if (E.talentsOpen(h) > open) spotH = [E.heroWay(h) || 'w', h.t.length]; heroSheet(true); } }
+      else if (a === 'train') { const h = build(), c = E.heroCost(h), was = E.heroLevel(h), open = E.talentsOpen(h); if (c && c <= purse() && h[spotH] < E.PATH.each) { pay(who(), -c); h[spotH]++; keepProg(); snd(E.heroLevel(h) > was ? 'level' : 'build', true); if (E.heroLevel(h) > was) glowH = 1; if (ON.feats) feats.push(...reward()); if (E.talentsOpen(h) > open) spotH = [E.heroWay(h) || 'w', h.t.length]; heroSheet(true); } }
       else if (a === 'talent') { const h = build(); if (Array.isArray(spotH) && spotH[1] === h.t.length && h.t.length < E.talentsOpen(h)) { h.t.push(spotH[0]); keepProg(); snd('win', true); glowH = 1; heroSheet(true); } }
       else if (a === 'unhero') ask(T.askResetT, T.askHero(E.heroSpent(build())), T.askResetYes, () => { pay(who(), E.heroSpent(build())); if (who() === 'kriger') P.hero = null; else delete P.heroes[who()]; spotH = 'dmg'; keepProg(); showHero(); }, showHero);
       else if (a === 'node') { node = b.dataset.n; if (G < 50) glide(NEAR, spot(node)); sheet(); }
       else if (a === 'zoom') zoom();
-      else if (a === 'buy') { const c = E.techCost(P.tech, node); if (c && c <= P.gems && E.techOpen(P.tech, node)) { P.gems -= c; P.tech[node] = (P.tech[node] || 0) + 1; renamed = false; if (ON.feats) FE.check(P); keepProg(); snd('build', true); refunded = 0; look(); if (tree()) glide(G, spot(node)); sheet(); const f = menu.querySelector('[data-a=buy]:not(:disabled)') || menu.querySelector(`[data-n=${node}]`); if (f) f.focus({ preventScroll: true }); } }
+      else if (a === 'buy') { const c = E.techCost(P.tech, node); if (c && c <= P.gems && E.techOpen(P.tech, node)) { P.gems -= c; P.tech[node] = (P.tech[node] || 0) + 1; renamed = false; if (ON.feats) feats.push(...reward()); keepProg(); snd('build', true); refunded = 0; look(); if (tree()) glide(G, spot(node)); sheet(); const f = menu.querySelector('[data-a=buy]:not(:disabled)') || menu.querySelector(`[data-n=${node}]`); if (f) f.focus({ preventScroll: true }); } }
       else if (a === 'reset') ask(T.askResetT, T.askReset(E.techSpent(P.tech)), T.askResetYes, () => { P.gems += E.techSpent(P.tech); P.tech = {}; node = 'camp'; cam = null; G = NEAR; keepProg(); showTech(); }, showTech);
       else if (a === 'settings') showSettings();
       else if (a === 'home') showStart();
@@ -600,9 +604,10 @@
         ${ON.challenges && P.done.includes(K) ? `<div class="tv-chal" role="group" aria-label="${T.chTitle}"><p>${T.chTitle}</p>${Object.entries(T.chs).map(([c, n]) => `<button type="button" data-a="chal" data-c="${c}" aria-pressed="${chal.has(c)}">${((P.ch || {})[K] || []).includes(c) ? ICON.star : ''}${n}<b>${T.xpUp(E.CHALLENGES[c] * 100)}</b></button>`).join('')}</div>` : ''}
         ${ON.levels && P.earned > 0 ? `<div class="tv-diff"><div class="tv-art tv-3" role="group" aria-label="${T.diffT}">${Object.keys(E.DIFF).map(v => `<button type="button" data-a="diff" data-v="${v}" aria-pressed="${v === diff()}">${T.diffs[v]}</button>`).join('')}</div>${diff() === 'normal' ? '' : `<p>${T.diffText[diff()]}</p>`}</div>` : ''}
         ${g ? btn('cont', T.cont(gameName(g), g.wave), 'go') : ''}
+        ${late ? `<p class="tv-note">${T.lateXp(late, hname(who(), 1))}</p>` : ''}
         ${SC.quick()}
         <div class="tv-row"><button type="button" data-a="tech" class="${canBuy() ? 'can' : ''}">${T.tech} ${coinOf(P.gems)}</button><button type="button" data-a="map" data-m="${L.id}" class="${g ? '' : 'go'}">${T.playLv(lv + 1)}</button></div>
-        ${opt.onExit ? btn('exit', T.exit) : ''}</div>`, false); menu.firstChild.classList.add('tv-home');
+        ${opt.onExit ? btn('exit', T.exit) : ''}</div>`, false); menu.firstChild.classList.add('tv-home'); late = 0;
       $('.tv-trip s').replaceWith(atlas()); menu.querySelectorAll('.tv-good s').forEach(q => q.replaceWith(pic(q.dataset.f))); ink($('.tv-me'), c => face(c, 'hero')); if ($('.tv-chip')) ink($('.tv-chip canvas'), c => face(c, 'hero'));
       const row = $('.tv-maps'), goal = hx - row.clientWidth / 2; row.scrollLeft = was == null ? goal : was; if (was != null) row.scrollTo({ left: goal, behavior: calm ? 'auto' : 'smooth' });
       row.addEventListener('wheel', e => { if (!e.deltaX) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
@@ -681,8 +686,8 @@
     }
     // ---------- achievements ----------
     function showFeats() {
-      if (!demo) showStart(); FE.check(P); keep(); const got = FE.LIST.filter(q => FE.has(P, q.id)).length, L = store.lang;
-      open(`<div class="tv-top"><h2>${T.ach}</h2><span class="num">${T.achN(got, FE.LIST.length)}</span></div><div class="tv-roll" tabindex="0"><p>${T.achP(FE.points(P), FE.POINTS)}</p>${FE.GROUPS.map(g => `<h3>${T.achG[g]}</h3>${FE.LIST.filter(q => q.g === g).map(q => { const has = FE.has(P, q.id), n = has ? q.goal : FE.count(P, q); return `<div class="tv-feat${has ? ' got' : ''}">${ICON.star}<strong>${q[L][0]}</strong><b>${q.pts}</b><p>${q[L][1]}</p>${q.goal > 1 && !has ? `<i><u style="width:${n / q.goal * 100}%"></u><span>${T.achN(n.toLocaleString(L), q.goal.toLocaleString(L))}</span></i>` : ''}</div>`; }).join('')}`).join('')}</div><div class="tv-row">${btn('home', T.back)}</div>`);
+      if (!demo) showStart(); if (reward().length) keepProg(); else keep(); const got = FE.LIST.filter(q => FE.has(P, q.id)).length, L = store.lang;
+      open(`<div class="tv-top"><h2>${T.ach}</h2><span class="num">${T.achN(got, FE.LIST.length)}</span></div><div class="tv-roll" tabindex="0"><p>${T.achP(FE.points(P), FE.POINTS)}.</p>${FE.GROUPS.map(g => `<h3>${T.achG[g]}</h3>${FE.LIST.filter(q => q.g === g).map(q => { const has = FE.has(P, q.id), n = has ? q.goal : FE.count(P, q); return `<div class="tv-feat${has ? ' got' : ''}">${ICON.star}<strong>${q[L][0]}</strong><b>${ON.path && ON.hero ? `+${q.pts} XP` : q.pts}</b><p>${q[L][1]}</p>${q.goal > 1 && !has ? `<i><u style="width:${n / q.goal * 100}%"></u><span>${T.achN(n.toLocaleString(L), q.goal.toLocaleString(L))}</span></i>` : ''}</div>`; }).join('')}`).join('')}</div><div class="tv-row">${btn('home', T.back)}</div>`);
       menu.firstChild.classList.add('tv-list');
     }
     // ---------- bonusbrett ----------
@@ -826,7 +831,7 @@
         ${run ? `<div class="tv-row">${btn('board', T.boardT)}${btn('home', T.end.toMap + ' ' + (nextLevel() + 1))}</div>` : won || odd ? `<div class="tv-row">${btn('again', T.again)}${more ? btn('endless', T.endless) : ''}</div>` : ''}`);
       if (opt.onEnd) opt.onEnd({ theme, map: s.map, wave, won, kills: s.kills, stars });
     }
-    const newFeats = () => { const l = ON.feats ? [...feats, ...FE.check(P)].map(q => T.achNew(q[store.lang][0])) : []; feats = []; return l; };
+    const newFeats = () => { const l = ON.feats ? [...feats, ...reward()].map(featText) : []; feats = []; return l; };
     // Etter et tap: den noden spilleren har råd til som hjelper mest mot det som slapp gjennom
     function advice() {
       const s = game.s, cost = t => E.FOES[t].hurt * s.leaks[t], foe = Object.keys(s.leaks).sort((a, b) => cost(b) - cost(a))[0], good = E.GOOD[foe] || [], used = new Set(s.towers.map(t => t.type));
@@ -925,6 +930,7 @@
     box.addEventListener('pointerdown', () => { idle = 0; }, true); box.addEventListener('keydown', () => { idle = 0; }, true);
     document.addEventListener('keydown', onKey); document.addEventListener('visibilitychange', onHide); root.addEventListener('pageshow', back); box.addEventListener('contextrestored', later, true);
     const ro = new ResizeObserver(resize); ro.observe(box); ro.observe(stage);
+    ready = true; late = cash(); if (late) keepProg();
     if (opt.resume) { if (X.THEMES[opt.resume.theme]) store.theme = opt.resume.theme; resume(opt.resume); if (!demo) showPause(); } else if (opt.map) start(opt.map); else showStart();
     raf = requestAnimationFrame(frame);
     // Hent framgang fra et annet sted (f.eks. fra en annen enhet). Den som har tjent mest gjelder.

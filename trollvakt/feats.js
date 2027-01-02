@@ -58,6 +58,8 @@
   const count = (p, q) => Math.min(q.goal, Math.floor(q.at(p, fix(p).n) || 0)), has = (p, id) => !!fix(p).got[id];
   // Merker av det som er nådd, og svarer med de nye
   const check = p => { const a = fix(p), out = LIST.filter(q => !a.got[q.id] && count(p, q) >= q.goal); for (const q of out) a.got[q.id] = 1; return out; };
+  // XP-en for det som er nådd, men ikke betalt ut ennå
+  const cash = p => { const a = fix(p); a.xp = a.xp || {}; let n = 0; for (const q of LIST) if (a.got[q.id] && !a.xp[q.id]) { a.xp[q.id] = 1; n += q.pts; } return n; };
   const points = p => LIST.reduce((a, q) => a + (has(p, q.id) ? q.pts : 0), 0);
   const add = (p, k, by = 1) => { const n = fix(p).n; n[k] = (n[k] || 0) + by; }, mark = (p, k, v) => { const n = fix(p).n; (n[k] = n[k] || {})[v] = 1; };
   const more = (p, k, v) => { const n = fix(p).n, q = n[k] = n[k] || {}; q[v] = (q[v] || 0) + 1; }; // hvor mange av hver, til leksikonet og troférommet
@@ -95,14 +97,14 @@
   const take = (p, id) => { if (!owns(p, id)) p.own = [...(p.own || []), id]; };
   // ---------- Landsbyen ----------
   // Bygninger og pynt, kjøpt med medaljer. De står i p.own sammen med utstyret. Ingen av dem gjør noen sterkere, og ingenting tar tid å bygge.
-  // work: bygninger man kan gå inn i. Alt spilleren hadde før, kan fortsatt nås uten dem. at: stedet på tegningen i village.js (0 til 100)
+  // work: bygninger man kan gå inn i. Alt spilleren hadde før, kan fortsatt nås uten dem. Stedene står i village.js
   const VILLAGE = [
-    { id: 'v_fire', price: 30, at: [50, 60] }, { id: 'v_forge', price: 80, work: 1, at: [20, 34] }, { id: 'v_yard', price: 120, work: 1, at: [80, 76] }, { id: 'v_hall', price: 160, work: 1, at: [50, 22] }, { id: 'v_tower', price: 200, work: 1, at: [81, 29] },
-    { id: 'v_flags', price: 60, at: [50, 87] }, { id: 'v_garden', price: 100, at: [18, 79] }, { id: 'v_folk', price: 150, at: [12, 51] }, { id: 'v_wall', price: 300, at: [12, 9] }, { id: 'v_statue', price: 500, at: [69, 54] }
+    { id: 'v_fire', price: 30 }, { id: 'v_forge', price: 80, work: 1 }, { id: 'v_yard', price: 120, work: 1 }, { id: 'v_hall', price: 160, work: 1 }, { id: 'v_tower', price: 200, work: 1 },
+    { id: 'v_flags', price: 60 }, { id: 'v_garden', price: 100 }, { id: 'v_folk', price: 150 }, { id: 'v_wall', price: 300 }, { id: 'v_statue', price: 500 }
   ];
   function unlock(p, id) { const q = GEAR.find(q => q.id === id) || E.BONUS.find(m => m.id === id) || VILLAGE.find(v => v.id === id); if (!q || !q.price || q.need && !owns(p, q.need) || owns(p, id) || p.gems < q.price || q.open && !reached(p, q)) return false; p.gems -= q.price; take(p, id); return true; }
   const reached = (p, m) => E.openTo(p) + 1 >= m.open;
   const lookOf = (p, hero) => { const l = (p.look || {})[hero] || {}, out = {}; for (const k of SLOTS) if (l[k] && owns(p, l[k])) out[k] = l[k]; return out; };
   function wear(p, hero, id) { const q = GEAR.find(q => q.id === id); if (!q || !owns(p, id)) return false; const l = { ...((p.look || {})[hero] || {}) }; if (l[q.slot] === id) delete l[q.slot]; else l[q.slot] = id; p.look = { ...p.look, [hero]: l }; return true; }
-  return { VILLAGE, LIST, GROUPS, POINTS, fix, count, has, check, points, event, GEAR, SLOTS, COLOURS, owns, gift, take, unlock, reached, lookOf, wear };
+  return { VILLAGE, LIST, GROUPS, POINTS, fix, count, has, check, cash, points, event, GEAR, SLOTS, COLOURS, owns, gift, take, unlock, reached, lookOf, wear };
 });
