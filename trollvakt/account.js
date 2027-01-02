@@ -1,4 +1,4 @@
-/* Tower Watch – framgang på nett, for testutgaven på gamemfd.app.
+/* Towerheim – framgang på nett, for testutgaven på gamemfd.app.
    Snakker med serveren som er beskrevet i publisering/lagring-api.md. Finnes den ikke, er `on` false, og alt lagres bare på enheten.
    view.js viser skjermene og får objektet herfra som mount-valget account.
    merge(a, b, base) kommer fra motoren og slår sammen to sett med framgang uten at noe går tapt. */

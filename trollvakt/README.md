@@ -1,6 +1,8 @@
-# Tower Watch
+# Towerheim
 
 Lett tower defence uten avhengigheter og uten bildefiler. Åpne `index.html` i en nettleser.
+
+Spillet het tidligere Tower Watch (Trollvakt). Navnet spilleren ser, er `NAME` i `text.js`, `<title>` i `index.html` og `name` i `manifest.webmanifest`. De gamle navnene står igjen i nettadressen, lagringsnøklene og `TowerWatch.mount`. Ikke bytt nøklene, for da mister spillerne framgangen.
 
 - `engine.js`: regler, tall, bølger og baner. Bruker ikke skjermen, og kan kjøres i Node.
 - `feats.js`: achievements, utstyr til heltene og opplåsing med medaljer. Bare data og regning, uten DOM.

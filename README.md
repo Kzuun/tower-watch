@@ -1,4 +1,4 @@
-# Tower Watch
+# Towerheim
 
 Lett tower defence for nettleser og telefon, uten avhengigheter. Fire temaer, 50 brett, fem helter, og engelsk eller norsk tekst.
 

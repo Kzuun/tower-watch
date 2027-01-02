@@ -1,4 +1,4 @@
-/* Tower Watch uten nett. Siden hentes alltid fra nettet først, så nye versjoner kommer med en gang, og fra lageret når nettet mangler.
+/* Towerheim uten nett. Siden hentes alltid fra nettet først, så nye versjoner kommer med en gang, og fra lageret når nettet mangler.
    Alt under api/ går rett til nettet og røres aldri her. */
 const STORE = 'towerwatch-2', HOME = new URL('./', self.location).href, API = new URL('api/', self.location).href;
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(STORE).then(c => c.addAll([HOME, 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'].map(u => new Request(u, { cache: 'reload' }))))); });

@@ -1,4 +1,4 @@
-/* Trollvakt – spillmotor. Ingen DOM, ingen avhengigheter. All tilstand er ren JSON (game.s),
+/* Towerheim – spillmotor. Ingen DOM, ingen avhengigheter. All tilstand er ren JSON (game.s),
    så den kan lagres, testes i Node og brukes i en hvilken som helst app.
    Posisjoner er i ruter: rute (3,4) har sentrum i x=3, y=4. */
 (function (root, make) {

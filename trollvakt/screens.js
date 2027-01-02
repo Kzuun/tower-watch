@@ -1,4 +1,4 @@
-/* Tower Watch – skjermene utenom kampen: spillmoduser, Endeløs vakt, dagens utfordring, ekspedisjoner, egne brett, leksikonet, landsbyen,
+/* Towerheim – skjermene utenom kampen: spillmoduser, Endeløs vakt, dagens utfordring, ekspedisjoner, egne brett, leksikonet, landsbyen,
    troférommet og treningsplassen. view.js lager dem med TowerScreens(c), der c er det de trenger av skjermen rundt.
    Alle knappene her har data-a som begynner med x-, og går til act(). */
 (function (root) {

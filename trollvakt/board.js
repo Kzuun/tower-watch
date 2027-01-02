@@ -1,4 +1,4 @@
-/* Tower Watch – poengtavlen for Endeløs vakt på nett. Slik snakker den med serveren: se publisering/poengtavle.md.
+/* Towerheim – poengtavlen for Endeløs vakt på nett. Slik snakker den med serveren: se publisering/poengtavle.md.
    TowerBoard.connect(adresse) gir { top, send }, eller null uten adresse. Da viser spillet bare spillerens egne poeng. */
 (function (root) {
   function connect(url, o = {}) {

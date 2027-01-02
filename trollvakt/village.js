@@ -1,4 +1,4 @@
-/* Tower Watch – tegningen av heltelandsbyen. Starter som en leir med telt og vokser for hver bygning i FE.VILLAGE (feats.js).
+/* Towerheim – tegningen av heltelandsbyen. Starter som en leir med telt og vokser for hver bygning i FE.VILLAGE (feats.js).
    Landsbyen er større enn skjermen. draw(c, o) tegner utsnittet kameraet ser, og walker() er helten som går dit spilleren peker.
    Bygningene i DRAW er tegnet i hvert sitt lille felt (W0 bredt), og AT sier hvor og hvor store de står i landsbyen. */
 (function (root) {
