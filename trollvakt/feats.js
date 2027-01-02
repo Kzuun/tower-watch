@@ -60,9 +60,12 @@
   const check = p => { const a = fix(p), out = LIST.filter(q => !a.got[q.id] && count(p, q) >= q.goal); for (const q of out) a.got[q.id] = 1; return out; };
   const points = p => LIST.reduce((a, q) => a + (has(p, q.id) ? q.pts : 0), 0);
   const add = (p, k, by = 1) => { const n = fix(p).n; n[k] = (n[k] || 0) + by; }, mark = (p, k, v) => { const n = fix(p).n; (n[k] = n[k] || {})[v] = 1; };
+  const more = (p, k, v) => { const n = fix(p).n, q = n[k] = n[k] || {}; q[v] = (q[v] || 0) + 1; }; // hvor mange av hver, til leksikonet og troférommet
   // Teller det som skjer i en kamp. e er en hendelse fra motoren.
   function event(p, e, s) {
-    if (e.e === 'kill') { add(p, 'kill'); if (e.type === 'konge' && !e.mini) { add(p, 'boss'); } if (e.type === 'konge' && ['hero', 'hit', 'men', 'sun'].includes(e.by)) add(p, 'hboss'); }
+    if (s.mode === 'test' || s.mode === 'own' || s.mode && (e.e === 'win' || e.e === 'lose')) return; // trening og egne brett teller ikke, og seirene i de andre modusene telles for seg
+    if (e.e === 'undo') add(p, 'built', -1);
+    else if (e.e === 'kill') { add(p, 'kill'); more(p, 'foe', e.type); if (e.type === 'konge' && !e.mini && e.boss) more(p, 'king', e.boss); if (e.type === 'konge' && !e.mini) { add(p, 'boss'); } if (e.type === 'konge' && ['hero', 'hit', 'men', 'sun'].includes(e.by)) add(p, 'hboss'); }
     else if (e.e === 'build') { if (e.made) { add(p, 'built'); if (Object.keys(s.made || {}).length >= 8) add(p, 'house'); } if (e.lv >= 5) add(p, 'top'); if (e.spec) mark(p, 'spec', e.spec); }
     else if (e.e === 'card' && e.hard) add(p, 'hard'); else if (e.e === 'dug') add(p, 'dig'); else if (e.e === 'used') add(p, 'pow');
     else if (e.e === 'lose') mark(p, 'lost', E.keyOf(s.map, s.round));
@@ -74,20 +77,32 @@
     }
   }
   // ---------- Utstyr ----------
-  // slot: col (farge), hat, back (på ryggen) og trail (spor når helten går). won: brettet den første seieren gir den fra, ellers pris i medaljer.
-  const COLOURS = { red: ['#c8362c', '#84201a'], sea: ['#1f8f9c', '#125a66'], leaf: ['#4f9a3a', '#2f6422'], sun: ['#e9a820', '#a06c0c'], plum: ['#8a45b8', '#56267a'], snow: ['#eef2f6', '#a9b6c4'], coal: ['#34323c', '#1b1a21'], rose: ['#e8659a', '#a5386a'] };
+  // slot: col (farge), hat, back (på ryggen) og trail (spor når helten går). won: det som gir den, ellers pris i medaljer.
+  // won er et bonusbrett (b_), en ekspedisjon (x_) eller antall klarte dagens utfordringer (day7). need: bygningen som må stå i landsbyen først.
+  const COLOURS = { red: ['#c8362c', '#84201a'], sea: ['#1f8f9c', '#125a66'], leaf: ['#4f9a3a', '#2f6422'], sun: ['#e9a820', '#a06c0c'], plum: ['#8a45b8', '#56267a'], snow: ['#eef2f6', '#a9b6c4'], coal: ['#34323c', '#1b1a21'], rose: ['#e8659a', '#a5386a'], bronze: ['#b87333', '#7a4518'], sky: ['#6fb9ee', '#3a7fb5'], mint: ['#5fd6a8', '#2b8f6c'], dusk: ['#5a4fcf', '#342b86'] };
   const GEAR = [
     ['c_red', 'col', 30, 'Crimson', 'Karmosin'], ['c_leaf', 'col', 30, 'Leaf green', 'Løvgrønn'], ['c_sea', 'col', 40, 'Sea blue', 'Havblå'], ['c_plum', 'col', 50, 'Plum', 'Plomme'], ['c_rose', 'col', 60, 'Rose', 'Rose'], ['c_snow', 'col', 80, 'Snow white', 'Snøhvit'], ['c_coal', 'col', 100, 'Coal black', 'Kullsvart'], ['c_sun', 'col', 150, 'Sun gold', 'Solgull'],
     ['h_feather', 'hat', 40, 'Long feather', 'Lang fjær'], ['h_party', 'hat', 50, 'Party hat', 'Festhatt'], ['h_flower', 'hat', 70, 'Flower crown', 'Blomsterkrans'], ['h_top', 'hat', 100, 'Top hat', 'Flosshatt'], ['h_horn', 'hat', 140, 'Great horns', 'Store horn'], ['h_halo', 'hat', 260, 'Halo', 'Glorie'],
     ['h_straw', 'hat', 'b_long', 'Wanderer’s hat', 'Vandrerhatt'], ['h_ant', 'hat', 'b_ants', 'Antennae', 'Følehorn'], ['h_laurel', 'hat', 'b_solo', 'Laurel wreath', 'Laurbærkrans'], ['h_king', 'hat', 'b_boss', 'King’s crown', 'Kongekrone'],
     ['b_flag', 'back', 80, 'Pennant', 'Vimpel'], ['b_sword', 'back', 120, 'Great sword', 'Storsverd'], ['b_wing', 'back', 240, 'Wings', 'Vinger'], ['b_shell', 'back', 'b_isle', 'Turtle shell', 'Skilpaddeskall'], ['b_lamp', 'back', 'b_dark', 'Night lantern', 'Nattlykt'],
-    ['t_leaf', 'trail', 60, 'Leaves', 'Løv'], ['t_bubble', 'trail', 80, 'Bubbles', 'Bobler'], ['t_snow', 'trail', 110, 'Snowflakes', 'Snøfnugg'], ['t_star', 'trail', 180, 'Stars', 'Stjerner'], ['t_coin', 'trail', 'b_gold', 'Gold dust', 'Gullstøv'], ['t_rune', 'trail', 'b_maze', 'Runes', 'Runer']
-  ].map(([id, slot, price, en, no]) => ({ id, slot, price: typeof price === 'number' ? price : 0, won: typeof price === 'string' ? price : null, en, no }));
+    ['t_leaf', 'trail', 60, 'Leaves', 'Løv'], ['t_bubble', 'trail', 80, 'Bubbles', 'Bobler'], ['t_snow', 'trail', 110, 'Snowflakes', 'Snøfnugg'], ['t_star', 'trail', 180, 'Stars', 'Stjerner'], ['t_coin', 'trail', 'b_gold', 'Gold dust', 'Gullstøv'], ['t_rune', 'trail', 'b_maze', 'Runes', 'Runer'],
+    // Versjon 27: smia, dagens utfordring og ekspedisjonene
+    ['c_bronze', 'col', 60, 'Bronze', 'Bronse', 'v_forge'], ['c_sky', 'col', 60, 'Sky blue', 'Himmelblå', 'v_forge'], ['h_goggle', 'hat', 120, 'Smith’s goggles', 'Smedbriller', 'v_forge'], ['b_hammer', 'back', 160, 'War hammer', 'Krigshammer', 'v_forge'], ['t_spark', 'trail', 200, 'Sparks', 'Gnister', 'v_forge'],
+    ['c_mint', 'col', 'day1', 'Mint', 'Mynte'], ['h_jest', 'hat', 'day3', 'Jester’s cap', 'Narrelue'], ['c_dusk', 'col', 'day7', 'Dusk violet', 'Skumringsfiolett'], ['h_wiz', 'hat', 'day14', 'Star wizard’s hat', 'Stjernehatt'], ['t_moon', 'trail', 'day30', 'Moons', 'Måner'],
+    ['h_pith', 'hat', 'x_coast', 'Explorer’s helmet', 'Tropehjelm'], ['b_pack', 'back', 'x_giants', 'Travel pack', 'Ryggsekk'], ['b_banner', 'back', 'x_night', 'Great banner', 'Storfane']
+  ].map(([id, slot, price, en, no, need]) => ({ need, id, slot, price: typeof price === 'number' ? price : 0, won: typeof price === 'string' ? price : null, en, no }));
   const SLOTS = ['col', 'hat', 'back', 'trail'], owns = (p, id) => (p.own || []).includes(id), gift = map => GEAR.find(q => q.won === map);
   const take = (p, id) => { if (!owns(p, id)) p.own = [...(p.own || []), id]; };
-  function unlock(p, id) { const q = GEAR.find(q => q.id === id) || E.BONUS.find(m => m.id === id); if (!q || !q.price || owns(p, id) || p.gems < q.price || q.open && !reached(p, q)) return false; p.gems -= q.price; take(p, id); return true; }
+  // ---------- Landsbyen ----------
+  // Bygninger og pynt, kjøpt med medaljer. De står i p.own sammen med utstyret. Ingen av dem gjør noen sterkere, og ingenting tar tid å bygge.
+  // work: bygninger man kan gå inn i. Alt spilleren hadde før, kan fortsatt nås uten dem. at: stedet på tegningen i village.js (0 til 100)
+  const VILLAGE = [
+    { id: 'v_fire', price: 30, at: [50, 60] }, { id: 'v_forge', price: 80, work: 1, at: [20, 34] }, { id: 'v_yard', price: 120, work: 1, at: [80, 76] }, { id: 'v_hall', price: 160, work: 1, at: [50, 22] }, { id: 'v_tower', price: 200, work: 1, at: [81, 29] },
+    { id: 'v_flags', price: 60, at: [50, 87] }, { id: 'v_garden', price: 100, at: [18, 79] }, { id: 'v_folk', price: 150, at: [12, 51] }, { id: 'v_wall', price: 300, at: [12, 9] }, { id: 'v_statue', price: 500, at: [69, 54] }
+  ];
+  function unlock(p, id) { const q = GEAR.find(q => q.id === id) || E.BONUS.find(m => m.id === id) || VILLAGE.find(v => v.id === id); if (!q || !q.price || q.need && !owns(p, q.need) || owns(p, id) || p.gems < q.price || q.open && !reached(p, q)) return false; p.gems -= q.price; take(p, id); return true; }
   const reached = (p, m) => E.openTo(p) + 1 >= m.open;
   const lookOf = (p, hero) => { const l = (p.look || {})[hero] || {}, out = {}; for (const k of SLOTS) if (l[k] && owns(p, l[k])) out[k] = l[k]; return out; };
   function wear(p, hero, id) { const q = GEAR.find(q => q.id === id); if (!q || !owns(p, id)) return false; const l = { ...((p.look || {})[hero] || {}) }; if (l[q.slot] === id) delete l[q.slot]; else l[q.slot] = id; p.look = { ...p.look, [hero]: l }; return true; }
-  return { LIST, GROUPS, POINTS, fix, count, has, check, points, event, GEAR, SLOTS, COLOURS, owns, gift, take, unlock, reached, lookOf, wear };
+  return { VILLAGE, LIST, GROUPS, POINTS, fix, count, has, check, points, event, GEAR, SLOTS, COLOURS, owns, gift, take, unlock, reached, lookOf, wear };
 });
