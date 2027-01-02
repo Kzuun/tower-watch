@@ -8,6 +8,7 @@ Lett tower defence uten avhengigheter og uten bildefiler. Åpne `index.html` i e
 - `art.js`: alle tegninger for de fire temaene, laget med kode.
 - `view.js` og `style.css`: skjerm, trykk, menyer, lyd og lagring.
 - `pics.js`: bildene til talentene, egenskapene og kreftene til heltene, satt sammen av små SVG-deler. Nytt talent: legg bildet i `PICS`
+- `sound.js`: alle lydene (`FX`, egne for sci-fi i `SCI`) og musikken (`TUNE`, én låt per tema), laget med WebAudio mens de spilles. Uten filen er spillet stille
 - `account.js`: innlogging og lagring på nett, brukt av `index.html` når serveren i `publisering/lagring-api.md` finnes.
 - `modes.js`: dagens utfordring, ekspedisjoner, koder til egne brett, treningsplassen og leksikonet. Bare data og regning, uten DOM.
 - `screens.js`: skjermene utenom kampen (spillmoduser, landsby, leksikon, troférom, treningsplass og brettbygger)
@@ -53,7 +54,7 @@ Det nye åpnes litt etter litt (`OPEN` i `screens.js`).
 
 ### Lett, normal og vanskelig
 
-`DIFF` i `engine.js`. Normal er uendret. Lett gir færre medaljer og høyst to stjerner, vanskelig gir flere medaljer.
+`DIFF` i `engine.js`. Normal er uendret. Lett gir litt færre medaljer (`pay`) og høyst to stjerner, vanskelig gir flere medaljer.
 
 ### Landsbyen
 
@@ -69,7 +70,7 @@ Knappen «Upgrades» på pauselinja og i pausemenyen åpner treet over kampen (`
 
 ### Lagring
 
-Når to enheter har hver sin framgang, slår `mergeProgress` dem sammen uten at XP eller brett går tapt. Mount-valget `account` viser innlogging, gjestekode og kontosiden, og `install` viser knappen for installering. `guide` er adressen til guiden og viser et spørsmålstegn på startskjermen som åpner den i en ny fane; uten nett får spilleren beskjed i stedet. Uten dem er spillet som før.
+Når to enheter har hver sin framgang, slår `mergeProgress` dem sammen uten at XP eller brett går tapt. Mount-valget `account` viser innlogging, gjestekode og kontosiden. Vinduet kommer av seg selv én gang, når to brett er slått (`greet` i `view.js`), og `install` viser knappen for installering. `guide` er adressen til guiden og viser et spørsmålstegn på startskjermen som åpner den i en ny fane; uten nett får spilleren beskjed i stedet. Uten dem er spillet som før.
 
 Framgangen lagres på enheten. En app kan i tillegg lagre den et eget sted med valget `sync`, slik `index.html` gjør.
 
@@ -92,6 +93,7 @@ Framgangen lagres på enheten. En app kan i tillegg lagre den et eget sted med v
   - Hver helt har egen XP: halvparten av det tårnene får (`heroXp`), pluss stjernene helten tar. Framgang: `prog.hero` er krigeren, `prog.heroes[id]` de andre, `prog.hxp` ubrukt XP, `prog.hgot` tjent XP og `prog.hstars[id]` stjernene
   - `mergeProgress` tar hver helt fra den enheten som har tjent mest med den. Har samme helt tjent XP på to enheter uten nett, går den minste delen tapt
 - `path`: varige oppgraderinger av helten (`PATH`, `heroCost`, talentene brukes med `tal(nummer, vei)` i `engine.js`, tekstene er `stats`, `ways` og `talents`). 70 oppgraderinger, heltenivå 1 til 15 (ett for hver 5.) og et talent for hver 10. Talentene i rad 6 og 7 (`MORE` i `text.js`) gir nye muligheter, ikke mer styrke. Utseendet følger heltenivået (`heroBack`, `heroFront` i `art.js` og `hero` i `models.js`). Valget lagres i `prog.hero` og kopieres til `s.build` når et forsøk starter
+- `glory`: ære, nivåer uten tak når helten har alle 70 oppgraderingene (`GLORY` i `engine.js`). Spilleren velger egenskap for hvert nivå, og bonusen i hver egenskap nærmer seg `most` uten å nå den. Ligger i `glory` på helten
 - `dig`: helten rydder trær og steiner når spilleren trykker på dem, og får gull. Arbeidet går bare framover mens en bølge er i gang, så prisen er at helten er borte fra kampen (`DIGS`). Vi prøvde også å la spilleren betale gull, men et nytt felt var nesten aldri verdt det
 - `powers`: soldater og nedslag, gratis og lades i kamp (`POWERS`)
 - `kits`: hver helt har sine egne krefter (`KITS`). `sun` lades av falne fiender og bruker gruppen `power` i oppgraderingstreet (`SUNS`), `men` og `hit` er de to neste knappene, og `ult` er den fjerde. Tallene ligger i `POWERS`. Feller og brann er `s.traps`, veisperringen er `s.units` med `wall`, rullesteinen er `s.rolls`. Tekster: `kits` i språkdelen av `text.js`. Bilder: `POWERS` og `FREEZE` i `pics.js`. Av: soldater, nedslag og stans for alle helter

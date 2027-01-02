@@ -19,6 +19,7 @@
     crowd: true,      // større og lengre bølger, der hver fiende gir mindre
     heroes: true,     // fem helter å velge mellom, med hver sin XP
     kits: true,       // hver helt har sine egne krefter (av: soldater, nedslag og stans for alle)
+    glory: true,      // nivåer uten tak når helten er ferdig trent
     path: true,       // varige oppgraderinger av helten, med talenter
     dig: true,        // helten kan fjerne trær og steiner og få gull for det
     powers: true,     // soldater og nedslag
@@ -94,8 +95,12 @@
   const PATH = { stats: { dmg: 0.08, hp: 0.1, rate: 0.04, move: 0.04 }, each: 20, max: 70, level: 5, talent: 10 };
   const heroPts = b => b ? Object.keys(PATH.stats).reduce((a, k) => a + (b[k] || 0), 0) : 0, heroLevel = b => 1 + Math.floor(heroPts(b) / PATH.level);
   const pathCost = n => Math.round(7 * Math.pow(1.065, Math.min(n, 50)) * Math.pow(1.01, Math.max(0, n - 50)));
-  const heroCost = b => { const n = heroPts(b); return n >= PATH.max ? 0 : pathCost(n); };
-  const heroSpent = b => { let a = 0; for (let n = 0; n < heroPts(b); n++) a += pathCost(n); return a; };
+  // Når helten er ferdig trent, går XP-en til ære: nivåer uten tak. Spilleren velger egenskap for hvert nivå. Bonusen nærmer seg GLORY.most, men når den aldri, så sene brett ikke blir for lette.
+  const GLORY = { most: { dmg: 0.4, hp: 0.5, rate: 0.2, move: 0.2 }, half: 20, cost: 200, step: 8 };
+  const gloryN = b => ON.glory && b && b.glory ? Object.keys(GLORY.most).reduce((a, k) => a + (b.glory[k] || 0), 0) : 0, gloryOf = (b, k, more = 0) => { const n = (ON.glory && b && b.glory && b.glory[k] || 0) + more; return GLORY.most[k] * n / (n + GLORY.half); };
+  const heroFull = b => heroPts(b) >= PATH.max;
+  const heroCost = b => { const n = heroPts(b); return n < PATH.max ? pathCost(n) : ON.glory ? GLORY.cost + GLORY.step * gloryN(b) : 0; };
+  const heroSpent = b => { let a = 0; for (let n = 0; n < heroPts(b); n++) a += pathCost(n); for (let n = 0; n < gloryN(b); n++) a += GLORY.cost + GLORY.step * n; return a; };
   const talentsOpen = b => ON.path ? Math.floor(heroPts(b) / PATH.talent) : 0;
   const heroWay = b => { const n = {}; let top = ''; for (const w of b && b.t || []) { n[w] = (n[w] || 0) + 1; if (!top || n[w] >= n[top]) top = w; } return top; }; // veien det er valgt flest talenter fra
   // Trær (T) og steiner (S) helten kan rydde: sekunder med arbeid mens bølgen går, og gullet det gir
@@ -140,7 +145,7 @@
   const SUNS = { freeze: { more: 0.5 }, eye: { more: 0.2, range: 1.35, haste: 0.8 }, storm: { more: 0.2, every: 0.3 }, roll: { more: 0.2, speed: 5 }, fear: { more: 0.35, back: 0.6 } };
   // Utfordringer: hvor mye mer XP hver av dem gir. De kan kombineres.
   // Vanskelighetsgrad på de vanlige brettene. hp: fiendenes liv, pay: medaljer, stars: flest stjerner man kan få. Normal er slik brettene er balansert
-  const DIFF = { easy: { hp: 0.65, pay: 0.6, stars: 2 }, normal: { hp: 1, pay: 1, stars: 3 }, hard: { hp: 1.35, pay: 1.4, stars: 3 } };
+  const DIFF = { easy: { hp: 0.65, pay: 0.8, stars: 2 }, normal: { hp: 1, pay: 1, stars: 3 }, hard: { hp: 1.35, pay: 1.4, stars: 3 } };
   // Regler som brukes i dagens utfordring og ekspedisjonene. hp retter opp, så reglene gir omtrent like harde kamper
   const MODS = { swift: { hp: 0.8, speed: 1.25 }, swarm: { hp: 0.72, count: 1.6 }, giants: { hp: 1.9, count: 0.5 }, rich: { hp: 1.3, gold: 600 }, poor: { hp: 0.85, pay: 0.7 }, glass: { hp: 0.65, lives: 5, dmg: 1.5 }, sun: { hp: 1.1, sun: 0.5 }, far: { hp: 1, range: 1.3, rate: 0.85 } };
   const CHALLENGES = { life: 0.5, few: 0.25, low: 0.3, hard: 0.35 };
@@ -440,7 +445,7 @@
       paths: [[[6, -1], [6, 4], [1, 4], [1, 1], [3, 1], [3, 8], [7, 8], [7, 11]]],
       air: [[[6, -1], [1.5, 4], [3, 5], [7, 11]]],
       grid: ['....T...S', 'S.......S', '........T', '.........', '........T', '.........', '.........', '.........', 'T........', '.........', '.........', 'S....S...'] },
-    { id: 'tregreina', waves: 20, hp: 666, hp2: 1190,
+    { id: 'tregreina', waves: 20, hp: 420, hp2: 1190,
       paths: [[[1, -1], [1, 2], [4, 2], [4, 8], [1, 8], [1, 11]],
               [[7, -1], [7, 5], [4, 5], [4, 8], [1, 8], [1, 11]]],
       air: [[[1, -1], [4, 2], [4, 8], [1, 11]], [[7, -1], [7, 5], [4, 8], [1, 11]]],
@@ -658,7 +663,7 @@
     const most = (x = {}, y = {}) => { const q = { ...x }; for (const k in y) q[k] = Math.max(q[k] || 0, y[k]); return q; }, ch = { ...low.ch, ...top.ch };
     for (const k in ch) ch[k] = [...new Set([...((top.ch || {})[k] || []), ...((low.ch || {})[k] || [])])];
     const spot = p => MAPS.findIndex(m => m.id === p.reach);
-    return { ...low, ...top, gems: top.gems + gain, earned: top.earned + gain, done: [...new Set([...top.done, ...low.done])], best: most(top.best, low.best), stars: most(top.stars, low.stars), ch, seen: { ...low.seen, ...top.seen }, reach: spot(low) > spot(top) ? low.reach : top.reach, hero: heroPts(low.hero) > heroPts(top.hero) ? low.hero : top.hero || low.hero, ...bothHeroes(top, low), ...extras(top, low), at: Date.now() };
+    return { ...low, ...top, gems: top.gems + gain, earned: top.earned + gain, done: [...new Set([...top.done, ...low.done])], best: most(top.best, low.best), stars: most(top.stars, low.stars), ch, seen: { ...low.seen, ...top.seen }, reach: spot(low) > spot(top) ? low.reach : top.reach, hero: heroSpent(low.hero) > heroSpent(top.hero) ? low.hero : top.hero || low.hero, ...bothHeroes(top, low), ...extras(top, low), at: Date.now() };
   }
   // Et brett er åpent når brettet foran, eller et senere brett, er fullført eller var åpnet før.
   const openTo = p => Math.min(MAPS.length - 1, Math.max(MAPS.findIndex(m => m.id === p.reach), ...p.done.map(id => MAPS.findIndex(m => m.id === id) + 1)));
@@ -753,6 +758,7 @@
     const mode = s.mode || null, test = mode === 'test', free = !!mode || isBonus(map.id), grade = DIFF[s.diff] || DIFF.normal; // free: gir verken medaljer eller XP
     const mod = (k, no = 1) => (s.mods || []).reduce((a, m) => MODS[m][k] ? a * MODS[m][k] : a, no);
     if (!HEROES[s.cls]) s.cls = 'kriger'; const cls = s.cls, C = HEROES[cls], pk = (c, i, w) => cls === c && deep(i, w), tal = (i, w) => pk('kriger', i, w);
+    const glory = k => 1 + (ON.path ? gloryOf(s.build, k) : 0);
     const pts = k => ON.path && s.build && s.build[k] || 0, deep = (i, w) => ON.path && !!s.build && (s.build.t || [])[i - 1] === w && heroPts(s.build) >= i * PATH.talent; // talent nummer i
     const rank = id => s.tech && s.tech[id] || 0;
     if (!saved) { s.gold += 25 * rank('gold') + 10 * rank('camp'); s.lives += 3 * rank('lives') + 2 * rank('wat'); s.gold += 20 * rank('tra'); if (rule === 'rush') s.gold += 2600; if ((s.mods || []).includes('rich')) s.gold += MODS.rich.gold; if (test) s.gold = 99999; }
@@ -979,7 +985,7 @@
       if (cls !== 'aander' || !nearHero(f)) return;
       if (pk('aander', 1, 'c')) { h.hp = Math.min(heroHp(), h.hp + heroHp() * 0.04); s.cd.ult = Math.max(0, s.cd.ult - 0.5); }
       if (pk('aander', 5, 'c')) burst(0.9, 0.04);
-      if (!hex && s.time >= (h.raise || 0) && bones().length < boneCap()) { h.raise = s.time + (pk('aander', 3, 'w') ? 0.5 : 1) / (1 + PATH.stats.rate * pts('rate')); wake(f.x, f.y); }
+      if (!hex && s.time >= (h.raise || 0) && bones().length < boneCap()) { h.raise = s.time + (pk('aander', 3, 'w') ? 0.5 : 1) / ((1 + PATH.stats.rate * pts('rate')) * glory('rate')); wake(f.x, f.y); }
     }
     // Åndemanerens hær: går mot strømmen og sperrer veien
     const bones = () => s.units.filter(u => u.bone), boneSize = () => pk('aander', 7, 'w') ? 0.6 : pk('aander', 7, 'g') ? 2.4 : 1, boneCap = () => { const n = C.cap + (pk('aander', 1, 'w') ? 2 : 0) + (pk('aander', 5, 'w') ? 3 : 0); return pk('aander', 7, 'w') ? Math.round(n * 1.6) : pk('aander', 7, 'g') ? Math.max(2, Math.round(n * 0.4)) : n; }, boneHp = () => heroHp() * boneSize() * 1.2 * (pk('aander', 1, 'g') ? 1.6 : 1);
@@ -989,11 +995,11 @@
     }
     const chill = (f, k, t) => { f.slow = f.slowT > s.time ? Math.min(f.slow || 1, k) : k; f.slowT = Math.max(f.slowT, s.time + t * (f.type === 'konge' ? 0.5 : 1)); };
     const daze = (f, t) => { if (f.type !== 'konge' && s.time >= (f.firm || 0)) { f.stunT = s.time + t; f.firm = f.stunT + 1.5 * t; } };
-    const between = () => !s.busy && !s.foes.length, heroSpeed = () => (between() && (pk('kriger', 6, 'w') || pk('bygger', 6, 'w') || pk('aander', 6, 'w')) ? 2 : 1) * (1 + 0.04 * rank('cspd')) * (pk('skytter', 2, 'c') ? 1.4 : 1) * C.speed * (1 + PATH.stats.move * pts('move')), heroReach = () => C.range * (pk('skytter', 1, 'w') ? 1.25 : 1) * (1 + 0.02 * pts('move')), heroRest = () => (tal(2, 'g') ? 4 : HERO.rest) - rank('wrest');
-    const heroNeed = lv => (8 + 6 * lv) * (1 - 0.08 * rank('clv')), heroHp = () => C.hp * (1 + 0.06 * rank('chp')) * (pk('bygger', 1, 'g') ? 1.6 : 1) * (1 + 0.15 * rank('valor')) * (1 + 0.2 * (s.hero.lv - 1)) * (1 + 0.25 * card('hero')) * (1 + PATH.stats.hp * pts('hp')) * (tal(1, 'g') ? 1.5 : 1);
+    const between = () => !s.busy && !s.foes.length, heroSpeed = () => (between() && (pk('kriger', 6, 'w') || pk('bygger', 6, 'w') || pk('aander', 6, 'w')) ? 2 : 1) * (1 + 0.04 * rank('cspd')) * (pk('skytter', 2, 'c') ? 1.4 : 1) * C.speed * (1 + PATH.stats.move * pts('move')) * glory('move'), heroReach = () => C.range * (pk('skytter', 1, 'w') ? 1.25 : 1) * (1 + 0.02 * pts('move')), heroRest = () => (tal(2, 'g') ? 4 : HERO.rest) - rank('wrest');
+    const heroNeed = lv => (8 + 6 * lv) * (1 - 0.08 * rank('clv')), heroHp = () => C.hp * (1 + 0.06 * rank('chp')) * (pk('bygger', 1, 'g') ? 1.6 : 1) * (1 + 0.15 * rank('valor')) * (1 + 0.2 * (s.hero.lv - 1)) * (1 + 0.25 * card('hero')) * (1 + PATH.stats.hp * pts('hp')) * glory('hp') * (tal(1, 'g') ? 1.5 : 1);
     const follow = Math.pow(Math.min(tough, 20), 0.75) * Math.pow(Math.max(1, tough / 20), 0.35); // helten følger brettene, men saktere på de siste, så tårnene fortsatt avgjør
     const patience = Math.max(1.25, Math.min(2, 2 - (tough - 20) * 0.0095)); // 2 ganger normal tid på de første brettene, 1,25 på de siste
-    const heroHit = () => C.dmg * (1 + 0.03 * rank('com')) * (1 + 0.05 * rank('cdmg')) * Math.pow(HERO.grow, s.hero.lv - 1) * follow * (1 + 0.06 * rank('dmg')) * (1 + 0.15 * rank('valor')) * (1 + 0.4 * card('hero')) * (1 + PATH.stats.dmg * pts('dmg'));
+    const heroHit = () => C.dmg * (1 + 0.03 * rank('com')) * (1 + 0.05 * rank('cdmg')) * Math.pow(HERO.grow, s.hero.lv - 1) * follow * (1 + 0.06 * rank('dmg')) * (1 + 0.15 * rank('valor')) * (1 + 0.4 * card('hero')) * (1 + PATH.stats.dmg * pts('dmg')) * glory('dmg');
     function spawn(type, w, r, d, free, king) {
       const q = FOES[type], hp = q.hp * hpScale(w) * (ON.crowd && type !== 'konge' ? CROWD.hp : 1) * (rule === 'ants' && type !== 'konge' ? 0.3 : 1);
       const f = { id: s.id++, type, w, r, d: d || 0, hp, max: hp, armor: q.armor * (1 + w * 0.05) * (1 - 0.12 * rank('crack')) * (1 - 0.1 * rank('sarm')), slowT: 0, hit: -9, v: 0, left: 99, x: 0, y: -9, dx: 0, dy: 1, born: s.time };
@@ -1107,7 +1113,7 @@
     // Byggmesterens lille tårn
     function gunTurn(g, dt) {
       if ((g.cool -= dt) > 0) return; let f = null; for (const o of s.foes) if (o.hp > 0 && !o.under && o.y > -0.6 && Math.hypot(o.x - g.x, o.y - g.y) < 2.8 && (!f || o.left < f.left)) f = o; if (!f) { g.cool = 0; return; }
-      g.cool = 0.5 / (1 + PATH.stats.rate * pts('rate')); g.last = s.time; g.aim = Math.atan2(f.y - g.y, f.x - g.x); const d = heroHit() * 0.55 * (pk('bygger', 1, 'w') ? 1.5 : 1) * (pk('bygger', 7, 'w') ? 0.65 : 1); emit('bolt', { x: g.x, y: g.y - 0.2, tx: f.x, ty: f.y, k: 'bygger' });
+      g.cool = 0.5 / (1 + PATH.stats.rate * pts('rate')) / glory('rate'); g.last = s.time; g.aim = Math.atan2(f.y - g.y, f.x - g.x); const d = heroHit() * 0.55 * (pk('bygger', 1, 'w') ? 1.5 : 1) * (pk('bygger', 7, 'w') ? 0.65 : 1); emit('bolt', { x: g.x, y: g.y - 0.2, tx: f.x, ty: f.y, k: 'bygger' });
       if (pk('bygger', 4, 'w')) { for (const o of s.foes.slice()) if (o !== f && o.hp > 0 && !o.under && Math.hypot(o.x - f.x, o.y - f.y) < 0.9) hurt(o, d * 0.4, true, 'hero'); } hurt(f, d, true, 'hero');
     }
     function tickHelp(dt) {
@@ -1141,7 +1147,7 @@
       let f = null, bd = Infinity; const reach = heroReach();
       for (const o of prey ? [prey] : s.foes) if (o.hp > 0 && !o.under && o.y > -0.6) { const d = Math.hypot(o.x - h.x, o.y - h.y); if (d >= reach) continue; const v = cls === 'skytter' ? o.left : cls === 'magiker' ? -s.foes.filter(q => q.hp > 0 && Math.hypot(q.x - o.x, q.y - o.y) < C.splash).length + o.left * 0.01 : d; if (v < bd) { bd = v; f = o; } }
       if (!f) { h.cool = 0; return; }
-      h.cool = 1 / C.rate / (1 + PATH.stats.rate * pts('rate')) / (tal(5, 'w') ? 1.3 : 1) / (pk('magiker', 1, 'c') ? 1.2 : 1); h.last = s.time; h.aim = Math.atan2(f.y - h.y, f.x - h.x); h.hits = (h.hits || 0) + 1; heroAct(h, f);
+      h.cool = 1 / C.rate / (1 + PATH.stats.rate * pts('rate')) / glory('rate') / (tal(5, 'w') ? 1.3 : 1) / (pk('magiker', 1, 'c') ? 1.2 : 1); h.last = s.time; h.aim = Math.atan2(f.y - h.y, f.x - h.x); h.hits = (h.hits || 0) + 1; heroAct(h, f);
     }
     // Kort: to vanlige og ett vanskelig. Trekkes av et tall i lagringen, så et lagret spill gir samme kort.
     const roll = () => (s.seed = (s.seed * 48271) % 2147483647) / 2147483647;
@@ -1339,5 +1345,5 @@
     };
   }
   const MODES = ['first', 'strong', 'full', 'near', 'heal'];
-  return { MODES, DIFF, MODS, TOUGH, ENDLESS, bestRuns, treeSize, treeHas, BONUS, mapOf, isBonus, KINGS, kingOf, LINK, STACK, POOL, LASER, WARD, PULSE, OUTER, endless, pathCost, ON, OIL, EMBER, HEROES, heroOpen, heroXp, GOOD, matchOf, goodFor, CROWD, HEALERS, MOOD, HERO, DIGS, POWERS, KITS, OLDKIT, SUNS, CHALLENGES, CARDS, RISKS, RISK_XP, HEAL_R, SEE_R, PATH, heroPts, heroLevel, heroWay, heroCost, heroSpent, talentsOpen, starXp, challengeXp, create, MAPS, TOWERS, FOES, LEVELS, SPECS, SPEC_LV, COLS, ROWS, TECH, needOf, techCost, techMet, techOpen, techSpent, upgradeProgress, moreMaps, mergeProgress, openTo, gemsFor, firstWin, keyOf, roundOpen, openTo2, STEP };
+  return { MODES, DIFF, MODS, TOUGH, ENDLESS, bestRuns, treeSize, treeHas, BONUS, mapOf, isBonus, KINGS, kingOf, LINK, STACK, POOL, LASER, WARD, PULSE, OUTER, endless, pathCost, ON, OIL, EMBER, HEROES, heroOpen, heroXp, GOOD, matchOf, goodFor, CROWD, HEALERS, MOOD, HERO, DIGS, POWERS, KITS, OLDKIT, SUNS, CHALLENGES, CARDS, RISKS, RISK_XP, HEAL_R, SEE_R, PATH, heroPts, heroLevel, heroWay, heroCost, heroSpent, heroFull, gloryN, gloryOf, GLORY, talentsOpen, starXp, challengeXp, create, MAPS, TOWERS, FOES, LEVELS, SPECS, SPEC_LV, COLS, ROWS, TECH, needOf, techCost, techMet, techOpen, techSpent, upgradeProgress, moreMaps, mergeProgress, openTo, gemsFor, firstWin, keyOf, roundOpen, openTo2, STEP };
 });
