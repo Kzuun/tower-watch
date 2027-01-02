@@ -9,6 +9,7 @@ Lett tower defence uten avhengigheter og uten bildefiler. Åpne `index.html` i e
 - `view.js` og `style.css`: skjerm, trykk, menyer, lyd og lagring.
 - `pics.js`: bildene til talentene, egenskapene og kreftene til heltene, satt sammen av små SVG-deler. Nytt talent: legg bildet i `PICS`
 - `sound.js`: alle lydene (`FX`, egne for sci-fi i `SCI`) og musikken (`TUNE`, én låt per tema), laget med WebAudio mens de spilles. Uten filen er spillet stille
+- `fonts/`: skriftene og lisensen deres (OFL). Spillet henter ingen skrifter fra andre nettsteder.
 - `account.js`: innlogging og lagring på nett, brukt av `index.html` når serveren i `publisering/lagring-api.md` finnes.
 - `modes.js`: dagens utfordring, ekspedisjoner, koder til egne brett, treningsplassen og leksikonet. Bare data og regning, uten DOM.
 - `screens.js`: skjermene utenom kampen (spillmoduser, landsby, leksikon, troférom, treningsplass og brettbygger)
