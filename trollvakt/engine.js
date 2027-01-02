@@ -140,7 +140,7 @@
   const SUNS = { freeze: { more: 0.5 }, eye: { more: 0.2, range: 1.35, haste: 0.8 }, storm: { more: 0.2, every: 0.3 }, roll: { more: 0.2, speed: 5 }, fear: { more: 0.35, back: 0.6 } };
   // Utfordringer: hvor mye mer XP hver av dem gir. De kan kombineres.
   // Vanskelighetsgrad på de vanlige brettene. hp: fiendenes liv, pay: medaljer, stars: flest stjerner man kan få. Normal er slik brettene er balansert
-  const DIFF = { easy: { hp: 0.65, pay: 0.6, stars: 2 }, normal: { hp: 1, pay: 1, stars: 3 }, hard: { hp: 1.35, pay: 1.4, stars: 3 } };
+  const DIFF = { easy: { hp: 0.65, pay: 0.8, stars: 2 }, normal: { hp: 1, pay: 1, stars: 3 }, hard: { hp: 1.35, pay: 1.4, stars: 3 } };
   // Regler som brukes i dagens utfordring og ekspedisjonene. hp retter opp, så reglene gir omtrent like harde kamper
   const MODS = { swift: { hp: 0.8, speed: 1.25 }, swarm: { hp: 0.72, count: 1.6 }, giants: { hp: 1.9, count: 0.5 }, rich: { hp: 1.3, gold: 600 }, poor: { hp: 0.85, pay: 0.7 }, glass: { hp: 0.65, lives: 5, dmg: 1.5 }, sun: { hp: 1.1, sun: 0.5 }, far: { hp: 1, range: 1.3, rate: 0.85 } };
   const CHALLENGES = { life: 0.5, few: 0.25, low: 0.3, hard: 0.35 };
@@ -440,7 +440,7 @@
       paths: [[[6, -1], [6, 4], [1, 4], [1, 1], [3, 1], [3, 8], [7, 8], [7, 11]]],
       air: [[[6, -1], [1.5, 4], [3, 5], [7, 11]]],
       grid: ['....T...S', 'S.......S', '........T', '.........', '........T', '.........', '.........', '.........', 'T........', '.........', '.........', 'S....S...'] },
-    { id: 'tregreina', waves: 20, hp: 666, hp2: 1190,
+    { id: 'tregreina', waves: 20, hp: 420, hp2: 1190,
       paths: [[[1, -1], [1, 2], [4, 2], [4, 8], [1, 8], [1, 11]],
               [[7, -1], [7, 5], [4, 5], [4, 8], [1, 8], [1, 11]]],
       air: [[[1, -1], [4, 2], [4, 8], [1, 11]], [[7, -1], [7, 5], [4, 8], [1, 11]]],

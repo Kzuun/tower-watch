@@ -443,7 +443,7 @@
           : `<button type="button" class="up" data-a="up" ${poor}>${up ? `${t.lv === 5 ? T.crownUp : T.upgrade}<b>${T.gold_(up)}</b>` : t.lv < 5 ? T.capped : rank('crown') && t.lv === 5 ? T.crownOne : T.max}${a.boost ? '' : bonds(t) + '<small class="tv-sum"></small>'}</button>`)
           + (a.boost ? '' : `<button type="button" data-a="mode">${T.aim} <b>${T.modes[t.mode] || T.modes.first}</b></button>`) + (game.canUndo(t) ? `<button type="button" data-a="undosel" class="${a.boost ? 'up2' : ''}">${T.undo} <b>+${t.spent}</b></button>` : `<button type="button" data-a="sell" class="${a.boost ? 'up2' : ''}">${T.sell} <b>+${game.sellValue(t)}</b></button>`);
       } else if (arm) { const u = skill(arm); hint.textContent = `${u[0]}: ${u[2]}`; }
-      else { const far2 = !picked && game.scout() && game.afterWave(); hint.textContent = picked ? R[picked].d : yard ? T.yard.hint : game.rule === 'solo' ? T.soloHint : !s.towers.length ? T.pick : T.next + waveText() + (far2 ? `. ${T.later}${waveText(far2, s.wave + 2)}` : ''); }
+      else { const far2 = !picked && game.scout() && game.afterWave(); hint.textContent = picked ? R[picked].d : yard ? T.yard.hint : game.rule === 'solo' ? T.soloHint : !s.towers.length ? T.pick : T.next + waveText() + (far2 ? `. ${T.then}${waveText(far2, s.wave + 2)}` : ''); }
     }
     // Skaden tårnet har gjort står på kortet, og knappen for å angre det siste tårnet blir borte av seg selv
     let fresh = null; const short = n => n < 1e4 ? Math.round(n).toLocaleString(store.lang) : n < 1e7 ? Math.round(n / 1e3) + 'k' : (n / 1e6).toFixed(n < 1e8 ? 1 : 0) + 'M';
@@ -480,8 +480,8 @@
       else if (a === 'pause') { if (hold) hold = false; else if (ON.plan) hold = true; else showPause(); }
       else if (a === 'unhold') hold = false;
       else if (a === 'menu2') showPause();
-      else if (a === 'arm') { const p = b.dataset.p; const u = skill(p), k = game.kit[p]; if (s.cd[p] > 0) toast(`${u[0]}: ${u[1]} ${T.charging(u[0], Math.ceil(s.cd[p]))}`, 4); else if (!E.POWERS[k].aim) { if (!game.power(p)) toast(T.miss[k] || T.ultNo); } else { arm = arm === p ? null : p; picked = sel = ghost = null; } }
-      else if (a === 'ult') { const u = lore(s.cls).ult; if (s.cd.ult > 0) toast(`${u[0]}: ${u[1]} ${T.charging(u[0], Math.ceil(s.cd.ult))}`, 4); else if (!game.ult()) toast(T.ultNo); }
+      else if (a === 'arm') { const p = b.dataset.p; const u = skill(p), k = game.kit[p]; if (s.cd[p] > 0) toast(`${u[0]}: ${u[1]} ${T.charging(Math.ceil(s.cd[p]))}`, 4); else if (!E.POWERS[k].aim) { if (!game.power(p)) toast(T.miss[k] || T.ultNo); } else { arm = arm === p ? null : p; picked = sel = ghost = null; } }
+      else if (a === 'ult') { const u = lore(s.cls).ult; if (s.cd.ult > 0) toast(`${u[0]}: ${u[1]} ${T.charging(Math.ceil(s.cd.ult))}`, 4); else if (!game.ult()) toast(T.ultNo); }
       else if (a === 'pickhero') { const id = b.dataset.h; view5 = id; spotH = 'dmg'; if (E.heroOpen(P, id)) { store.hero = id; store.met = { ...store.met, [id]: 1 }; keep(); } heroSheet(); const q = $(`[data-h=${id}]`); if (q) q.focus({ preventScroll: true }); }
       else if (a === 'card') { game.pickCard(+b.dataset.i); snd('level', true); close(); save(); }
       else if (a === 'chal') { const c = b.dataset.c; if (!chal.delete(c)) chal.add(c); showStart(); const q = $(`[data-c=${c}]`); if (q) q.focus({ preventScroll: true }); }
@@ -527,7 +527,7 @@
       else if (a === 'cont') resume(store.game);
       else if (a === 'play') { close(); if (s.offer) showCards(); }
       else if (a === 'again') { const run = () => game.mode ? SC.again() : start(s.map, s.ch, s.round, s.diff || 'normal'); if (!s.over && s.wave && game.mode !== 'test') ask(T.askAgainT, T.askAgain, T.askAgainYes, run, showPause); else run(); }
-      else if (a === 'menu') { if (!s.over) save(); showStart(); }
+      else if (a === 'menu') { if (!s.over) save(); showStart(); greet(); }
       else if (a === 'endless') { game.keepGoing(); close(); save(); }
       else if (a === 'sound') { store.sound = !store.sound; keep(); b.textContent = soundText(); }
       else if (a === 'auto') { auto = store.auto = !auto; keep(); autoT = 1; b.textContent = autoText(); }
@@ -837,18 +837,23 @@
       const s = game.s, cost = t => E.FOES[t].hurt * s.leaks[t], foe = Object.keys(s.leaks).sort((a, b) => cost(b) - cost(a))[0], good = E.GOOD[foe] || [], used = new Set(s.towers.map(t => t.type));
       const own = t => !E.TECH[t] || rank(t) > 0, worth = id => { const n = E.TECH[id], t = n.of || n.tower; return t ? (good.includes(t) ? id === t ? 5 : own(t) ? 4 : 0 : used.has(t) ? 1 : 0) : n.g === 'attack' ? 3 : id === 'crack' && s.leaks.berg ? 3.5 : n.g === 'economy' || n.g === 'defence' ? 1.5 : 1; };
       const id = Object.keys(E.TECH).filter(id => { const c = E.techCost(P.tech, id); return c && c <= P.gems && E.techOpen(P.tech, id) && seen(id) === 2; }).sort((a, b) => worth(b) - worth(a) || E.techCost(P.tech, a) - E.techCost(P.tech, b))[0];
-      return id ? `<button type="button" class="tv-advice" data-a="advice" data-n="${id}"><span>${T.helps}</span><b>${techName(id)}</b></button>` : '';
+      return id ? `<button type="button" class="tv-advice" data-a="advice" data-n="${id}"><span>${id === 'camp' ? T.begin : T.helps}</span><b>${techName(id)}</b></button>` : '';
     }
     // Hva som slapp gjennom, et tips mot det verste, og hvem som gjorde skaden
     function report(won) {
       const s = game.s, cost = t => E.FOES[t].hurt * s.leaks[t], got = Object.keys(s.leaks).sort((a, b) => cost(b) - cost(a)), by = Object.entries(s.by).filter(q => q[1] >= 1).sort((a, b) => b[1] - a[1]).slice(0, 4), top = by.length && by[0][1], sum = Object.values(s.by).reduce((a, b) => a + b, 0);
       const src = q => N.t[q] || (q === 'hero' ? hname(s.cls, 1) : skill(q)[0]), many = t => t === 'konge' && s.leaks[t] === 1 ? title((E.MOOD[game.tune] || {}).boss) : `${s.leaks[t]} ${N.f[t][s.leaks[t] > 1 ? 1 : 0]}`;
-      return `<div class="tv-report">${!won && got.length ? `<p><strong>${T.leaks}:</strong> ${got.slice(0, 4).map(many).join(', ')}</p><p><strong>${T.tip}:</strong> ${T.foe[got[0]].map((q, i) => i ? q(N) : q).join(' ')}</p>` : ''}${by.length ? `<p><strong>${T.dealt}</strong></p>${by.map(([q, n]) => `<div class="tv-bar"><span>${src(q)}</span><i style="width:${Math.max(2, n / top * 100)}%"></i><b>${Math.round(n / sum * 100)} %</b></div>`).join('')}` : ''}</div>`;
+      // Tipset nevner bare tårn spilleren har. Står det igjen gull som kunne vært brukt, sier vi det først
+      const hint5 = f => { const q = T.foe[f], good = E.GOOD[f], have = good.filter(t => game.owned(t)), about = f === 'smaa' ? '' : q[0] + ' '; return about + (have.length === good.length || have.length && (f === 'ravn' || f === 'lege') ? q[1](N) : have.length ? T.tipOwn(have.map(t => N.t[t]).join(T.and)) : T.tipShut(N.t[good[0]])); };
+      const spare = !won && game.rule !== 'solo' && s.gold >= 150 && (s.towers.some(t => game.upCost(t) && game.upCost(t) <= s.gold) || s.towers.length < 8);
+      return `<div class="tv-report">${spare ? `<p class="tv-spare">${T.unspent(s.gold)}</p>` : ''}${!won && got.length ? `<p><strong>${T.leaks}:</strong> ${got.slice(0, 4).map(many).join(', ')}</p><p><strong>${T.tip}:</strong> ${hint5(got[0])}</p>` : ''}${by.length ? `<p><strong>${T.dealt}</strong></p>${by.map(([q, n]) => `<div class="tv-bar"><span>${src(q)}</span><i style="width:${Math.max(2, n / top * 100)}%"></i><b>${Math.round(n / sum * 100)} %</b></div>`).join('')}` : ''}</div>`;
     }
 
     // ---------- framgang på nett ----------
     const fault = e => T.errs[e && e.code] || T.errAny, say = t => { const q = $('.tv-say'); if (q) q.textContent = t; };
     let greeted = false;
+    // Kontovinduet kommer når spilleren har noe å ta vare på: én gang etter to slåtte brett. Den som var innlogget før og er falt ut, får det med en gang.
+    const greet = () => { if (!acc || !acc.on || acc.player || !(acc.known || P.done.length >= 2 && !store.hi)) return; store.hi = 1; keep(); showWelcome(); };
     // Første gang: logg inn med Google, spill som gjest og få en kode, eller skriv inn en kode
     function showWelcome(text = '') { open(`<h2>${T.hiT}</h2><p>${T.hi}${P.earned ? ' ' + T.hiHas : ''}</p>${acc.google ? btn('acc-google', T.withGoogle, 'go') : ''}${btn('acc-guest', T.asGuest, acc.google ? '' : 'go')}<div class="tv-row">${btn('acc-type', T.haveCode)}${btn('home', T.later)}</div><p class="tv-say" role="status">${text}</p>`, false); }
     function showCode() { open(`<h2>${T.codeT}</h2><output class="tv-code">${acc.code}</output><p>${T.codeText}</p><div class="tv-row">${btn('acc-copy', T.copy)}${btn('home', T.codeOk, 'go')}</div>`); }
@@ -946,7 +951,7 @@
       get: () => P,
       // Ny framgang fra nettet. null: utlogget, så enheten begynner på nytt. Et spill som pågår, hører til den forrige.
       set(q) { if (!q) { store.game = null; if (!demo) showStart(); } adopt(q || blank()); keep(); node = 'camp'; cam = null; spotH = 'dmg'; if (demo) ($('.tv-tree') ? showTech : $('.tv-path') ? showHero : $('.tv-home') ? showStart : () => {})(); }
-    }).then(() => { if (dead || !demo || greeted || !$('.tv-home')) return; greeted = true; if (acc.came) showAccount(T.came[acc.came] || ''); else if (acc.on && !acc.player) showWelcome(); });
+    }).then(() => { if (dead || !demo || greeted || !$('.tv-home')) return; greeted = true; if (acc.came) showAccount(T.came[acc.came] || ''); else greet(); });
     return {
       pause() { if (!demo && menu.hidden) showPause(); },
       save: () => demo || game.s.over ? null : game.save(),

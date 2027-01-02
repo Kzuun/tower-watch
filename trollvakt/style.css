@@ -197,7 +197,7 @@
 .tv.low.wide .tv-sheet .go{white-space:normal;line-height:1.1}
 
 /* Versjon 27: spillmoduser, landsby, leksikon, vanskelighetsgrad og brettbygger */
-.tv .tv-quick{grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:7px}.tv .tv-quick button{flex-direction:column;gap:2px;min-height:54px;padding:5px 1px 7px;font-size:13.500px}.tv-quick span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tv .tv-quick{grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:7px}.tv .tv-quick button{flex-direction:column;gap:2px;min-height:54px;padding:5px 1px 7px;font-size:min(13.500px,3.400vw)}.tv-quick span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tv-diff{display:grid;gap:5px}.tv-diff p{font-size:14px;line-height:1.2}.tv .tv-3{grid-template-columns:repeat(3,minmax(0,1fr))}.tv .tv-diff button{min-height:36px}
 .tv .tv-undo{justify-self:end;display:flex;align-items:center;gap:7px;min-height:44px;font-weight:700;background:var(--pine);box-shadow:inset 0 0 0 2px var(--pine3)}.tv-undo svg{width:21px;height:21px}
 .tv-info .up small{display:block}.tv-sum{font-size:13px;opacity:.85}

@@ -53,7 +53,7 @@ Det nye åpnes litt etter litt (`OPEN` i `screens.js`).
 
 ### Lett, normal og vanskelig
 
-`DIFF` i `engine.js`. Normal er uendret. Lett gir færre medaljer og høyst to stjerner, vanskelig gir flere medaljer.
+`DIFF` i `engine.js`. Normal er uendret. Lett gir litt færre medaljer (`pay`) og høyst to stjerner, vanskelig gir flere medaljer.
 
 ### Landsbyen
 
