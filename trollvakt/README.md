@@ -19,7 +19,7 @@ Spillet het tidligere Tower Watch (Trollvakt). Navnet spilleren ser, er `NAME` i
 - `modes.js`: dagens utfordring, ekspedisjoner, koder til egne brett, treningsplassen og leksikonet. Bare data og regning, uten DOM.
 - `screens.js`: skjermene utenom kampen (spillmoduser, landsby, leksikon, troférom, treningsplass og brettbygger)
 - `village.js`: tegningen av landsbyen
-- `board.js`: henter og sender til poengtavlen for Endeløs vakt, når `SCORES` i `index.html` har en adresse. Kallene står i `publisering/poengtavle.md`
+- `board.js`: henter og sender til poengtavlene (hvert brett, Endeløs vakt og total), når `SCORES` i `index.html` har en adresse. Kallene står i `publisering/poengtavle.md`
 - `manifest.webmanifest`, `sw.js` og ikonene: installering på telefonen og spilling uten nett. `sw.js` skal aldri røre `api/`.
 - `sim.js`: `node sim.js` sjekker balansen, se under.
 
@@ -43,7 +43,7 @@ Femti brett låses opp etter tur. De første skal kunne klares uten oppgradering
 
 ### Nye brett
 
-Legg nye brett sist i `MAPS`, med preg i `MOOD`, vær i `SKY` (`art.js`) og navn i alle temaer og språk i `text.js`. Flytt aldri rekkefølgen, for framgangen bruker den. `hp` kan ikke sammenlignes direkte mellom brett: korte veier og flere innganger er vanskeligere. Fra brett 8 stiger medaljene roligere, og enda litt roligere etter brett 16 (`far`). Uendelig modus gir mindre og mindre (`endless`). Gruppa `legend` ytterst i treet (`might`, `valor`, `swift`, ti trinn hver) er laget for å vare gjennom de siste brettene.
+Legg nye brett sist i `MAPS`, med preg i `MOOD`, vær i `SKY` (`art.js`) og navn i alle temaer og språk i `text.js`. Flytt aldri rekkefølgen, for framgangen bruker den. `hp` kan ikke sammenlignes direkte mellom brett: korte veier og flere innganger er vanskeligere. Fra brett 8 stiger medaljene roligere, og enda litt roligere etter brett 16 (`far`). Det som kommer etter at brettet er slått, gir ingenting (se «Uten slutt på vanlige brett»). Gruppa `legend` ytterst i treet (`might`, `valor`, `swift`, ti trinn hver) er laget for å vare gjennom de siste brettene.
 
 En lammet fiende tåler den neste lammelsen en stund (`firm`), og en fiende som har brukt mye lengre tid enn veien tar, lar seg gradvis ikke bremse (`patience`). Uten det kunne tårnene låse fiender fast for alltid.
 
@@ -58,6 +58,10 @@ Når brett 50 er klart, åpnes runde to: de samme brettene med seigere fiender (
 ### Endeløs vakt
 
 `b_endless` i `BONUS` starter lett og slutter aldri (`ENDLESS`: `grow` er veksten per bølge, `steep` gjør den brattere etter bølge 20). Poengene er 10 ganger nummeret på hver bølge som er slått, pluss ett for hver fiende. De ti beste forsøkene ligger i `prog.runs` og slås sammen av `bestRuns`. Mount-valget `scores` viser fanen «Alle» på poengtavlen.
+
+### Uten slutt på vanlige brett
+
+Når et brett er slått, kan spilleren fortsette uten slutt (`keepGoing`). Den delen gir verken medaljer eller XP, og ingen vanskelige kort. `lap` gir bølgene og poengene etter seieren, med samme regel som Endeløs vakt. Lett og barnemodus teller ikke (`counts`). Fiendene blir brattere seigere (`steep`), og krefter som tar en andel av livet, svekkes, så alle forsøk tar slutt. De tre beste på hvert brett ligger i `prog.ends`, og `bestEnds` er grunnlaget for totaltavlen. `prog.who` er en tilfeldig id for spilleren på fellestavlene, og lages først når spilleren har valgt et navn der.
 
 ### Spillmoduser
 

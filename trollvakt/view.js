@@ -10,7 +10,7 @@
           sync     { load: async () => prog | null, save: prog => ... } lagrer framgangen et annet sted i tillegg
           account  innlogging og lagring på nett, se account.js
           guide    adressen til guiden. Viser et spørsmålstegn på startskjermen som åpner den i en ny fane
-          scores   { top: async () => ({ top }), send: async poeng => ({ top, place }) } er poengtavlen for Endeløs vakt, se board.js
+          scores   { top: async brett => ({ m, top }), send: async (brett, innhold) => ({ m, top, place }) } er poengtavlene, se board.js
           install  { ready: () => bool, go: () => void, onChange } viser knappen «Installer spillet» i innstillingene
           sound    false starter uten lyd
           features slå av deler av spillet, f.eks. { hero: false, cards: false }. Alle delene står i ON i engine.js
@@ -434,7 +434,7 @@
       const s = game.s, t = sel && s.towers.find(t => t.id === sel);
       const kk = [s.over, s.lives, s.gold, s.wave, s.sun, s.sunT > 0, s.busy, s.queue.length > 0, !s.foes.length, picked, sel, t && t.lv, t && t.mode, theme, store.lang, speed, demo, hold, arm, foeId, Math.ceil(s.cd.men), Math.ceil(s.cd.hit), Math.ceil(s.cd.ult), s.hero && !s.hero.back, s.cls, s.cards.length, t && game.canUndo(t), !!fresh, t && t.souls >> 2, t && s.towers.length].join();
       if (kk === hudKey && !force) return; hudKey = kk; box.classList.toggle('kid', !!s.kid && !demo);
-      dressKit(); $('[data-a=uptech]').hidden = !!s.kid || game.mode === 'daily' || game.mode === 'test'; $('[data-a=uptech]').classList.toggle('can', hold && !demo && (canBuy() || heroCan())); if (!demo && !calm && s.lives < +k('lives').textContent && k('lives').animate) k('lives').parentNode.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3) rotate(-4deg)' }, { transform: 'scale(.94) rotate(3deg)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' }); k('lives').textContent = s.lives; k('gold').textContent = s.gold; k('wave').textContent = game.mode === 'test' ? s.foes.length + s.queue.length : game.rule === 'endless' ? `${s.wave} · ${game.score().toLocaleString(store.lang)}` : s.endless ? s.wave : `${s.wave}/${game.last}`;
+      dressKit(); $('[data-a=uptech]').hidden = !!s.kid || game.mode === 'daily' || game.mode === 'test'; $('[data-a=uptech]').classList.toggle('can', hold && !demo && (canBuy() || heroCan())); if (!demo && !calm && s.lives < +k('lives').textContent && k('lives').animate) k('lives').parentNode.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3) rotate(-4deg)' }, { transform: 'scale(.94) rotate(3deg)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' }); k('lives').textContent = s.lives; k('gold').textContent = s.gold; k('wave').textContent = game.mode === 'test' ? s.foes.length + s.queue.length : !demo && game.lap() ? `${s.wave} · ${num(game.lap().p)}` : s.endless || game.rule === 'endless' ? s.wave : `${s.wave}/${game.last}`;
       $('[data-a=speed]').textContent = speed + '×';
       shop.querySelectorAll('[data-t]').forEach(b => { const id = b.dataset.t, un = game.unlocked(id), c = game.price(id); b.disabled = !un || s.gold < c && picked !== id; b.classList.toggle('shut', !un); b.lastChild.innerHTML = un ? c : ICON.lock; b.setAttribute('aria-label', un ? `${N.t[id]}, ${T.gold_(c)}` : `${N.t[id]}: ${T.tech}`); b.setAttribute('aria-pressed', picked === b.dataset.t); });
       sol.firstChild.style.height = s.sun / game.sunNeed * 100 + '%'; const full = s.sun >= game.sunNeed; if (full && !sol.classList.contains('full')) toast(T.isReady(skill('sun')[0])); sol.classList.toggle('full', full); sol.classList.toggle('off', full && !s.foes.length);
@@ -512,8 +512,8 @@
       else if (a === 'togame') toGame();
       else if (a === 'feats') showFeats();
       else if (a === 'bonus') showBonus();
-      else if (a === 'board') { showBoard('mine'); }
-      else if (a === 'boardtab') { if (b.dataset.v === 'all') fetchBoard(); else showBoard('mine'); }
+      else if (a === 'board') { const m = b.dataset.m || 'b_endless'; boardBack = m === 'b_endless' ? 'x-endless' : 'home'; showBoard('mine', m); }
+      else if (a === 'boardtab') { if (b.dataset.v === 'all') fetchBoard(); else { asking++; showBoard('mine'); } }
       else if (a === 'oddopen') { if (FE.unlock(P, b.dataset.m)) { keepProg(); snd('win', true); showBonus(b.dataset.m); } }
       else if (a === 'redraw') { if (game.redraw()) { game.drain(); showCards(); snd('build', true); } }
       else if (a === 'hview') { heroView = b.dataset.v; heroSheet(); }
@@ -614,6 +614,7 @@
         <div class="tv-maps"><div class="tv-trip${rd === 2 ? ' two' : ''}" style="width:${tripW}px;height:${MH}px"><s></s>${top < E.MAPS.length - 1 ? `<div class="tv-fog" style="left:${trip(top)[0] + 34}px"></div>` : ''}${E.MAPS.map((m, i) => { const at = `style="left:${trip(i)[0]}px;top:${trip(i)[1]}px"`; return openLevel(i) ? `<button type="button" ${at} data-a="level" data-m="${m.id}" class="${P.done.includes(pk(m.id)) ? 'done' : ''}" aria-pressed="${i === lv}" aria-label="${i + 1}. ${N.maps[i]}"><b>${i + 1}</b>${!P.done.includes(pk(m.id)) ? '' : ON.stars ? starRow(kid ? Math.max((P.kids || {})[pk(m.id)] || 0, (P.stars || {})[pk(m.id)] || 0) : (ON.heroes ? (P.hstars[who()] || {}) : P.stars || {})[pk(m.id)] || 0) : ICON.check}</button>` : `<button type="button" ${at} disabled aria-label="${T.locked(i + 1)}">${ICON.lock}</button>`; }).join('')}<canvas class="tv-me" width="132" height="132" style="left:${hx}px;top:${hy}px"></canvas></div></div></div>
         <div class="tv-r"><div class="tv-node"><strong>${N.maps[lv]}</strong><p>${T.info(lv + 1, L.waves)}${P.done.includes(K) ? T.cleared : P.best[K] ? T.bestShort(Math.min(P.best[K], L.waves), L.waves) : ''}${rd === 2 ? ' ' + T.roundInfo : ON.waves ? ` ${T.moods[E.MOOD[L.id].tag]}` : ''}</p>${deckUp ? DK.row(L.id) : ON.match && ON.waves && !kid ? `<div class="tv-good" role="group" aria-label="${T.fits} ${best.map(t => N.t[t]).join(', ')}"><b>${T.fits}</b>${best.map(t => haveT(t) ? `<i><s data-f="${t}"></s></i>` : `<button type="button" class="shut" data-a="advice" data-n="${t}" aria-label="${N.t[t]}, ${T.tech}"><s data-f="${t}"></s>${ICON.lock}</button>`).join('')}</div>` : ''}${ON.path && ON.hero && !kid ? `<button type="button" class="tv-chip ${heroCan() ? 'can' : ''}" data-a="path" aria-label="${T.heroPick}: ${hname()}, ${T.heroAt(E.heroLevel(build()))}"><canvas width="110" height="110"></canvas><span>${hname(who(), 1)}<b>${T.heroAt(E.heroLevel(build()))}</b></span></button>` : ''}</div>
         ${kid ? DK.kidRow() : ''}${ON.challenges && P.done.includes(K) && !kid ? `<div class="tv-chal" role="group" aria-label="${T.chTitle}"><p>${T.chTitle}</p>${Object.entries(T.chs).map(([c, n]) => `<button type="button" data-a="chal" data-c="${c}" aria-pressed="${chal.has(c)}">${((P.ch || {})[K] || []).includes(c) ? ICON.star : ''}${n}<b>${T.xpUp(E.CHALLENGES[c] * 100)}</b></button>`).join('')}</div>` : ''}
+        ${P.done.includes(K) && !kid ? `<button type="button" class="tv-ends" data-a="board" data-m="${K}">${ICON.cup}<span>${T.endsBest((E.runsOf(P, K)[0] || {}).w || 0)}</span></button>` : ''}
         ${ON.levels && P.earned > 0 && !kid ? `<div class="tv-diff"><div class="tv-art tv-3" role="group" aria-label="${T.diffT}">${Object.keys(E.DIFF).filter(v => v !== 'kid').map(v => `<button type="button" data-a="diff" data-v="${v}" aria-pressed="${v === diff()}">${T.diffs[v]}</button>`).join('')}</div>${diff() === 'normal' ? '' : `<p>${T.diffText[diff()]}</p>`}</div>` : ''}
         ${g ? btn('cont', T.cont(gameName(g), g.wave), 'go') : ''}
         ${late ? `<p class="tv-note">${T.lateXp(late, hname(who(), 1))}</p>` : ''}
@@ -712,22 +713,41 @@
       menu.querySelectorAll('.tv-odd canvas').forEach(q => { const g = E.create(q.dataset.m, null, theme); ink(q, c => { const k = 192 / (E.COLS * U); c.scale(k, k); A.land(c, g.map, g.onPath, E, 0, 0, theme, {}); if (g.rule === 'dark') { c.fillStyle = 'rgba(8,12,40,.55)'; c.fillRect(0, 0, 999, 999); } }); });
       const f = at && $(`.go[data-m=${at}]`); if (f) f.focus({ preventScroll: true });
     }
-    // De ti beste forsøkene i Endeløs vakt ligger i P.runs, og følger framgangen mellom enhetene
-    const logRun = () => { const s = game.s; if (!demo && s.tech && game.rule === 'endless') P.runs = E.bestRuns([...(P.runs || []), { id: s.seed, p: game.score(), w: s.paid, h: s.cls, t: theme, d: Date.now() }]); };
-    let boardTab = 'mine', shared = null;
+    // De beste forsøkene uten slutt ligger i P.runs (Endeløs vakt) og P.ends (brettene), og følger framgangen mellom enhetene
+    const logRun = () => { const s = game.s, q = demo ? null : game.lap(); if (q && q.counts && q.w > 0) E.putRun(P, q.m, { id: s.seed, p: q.p, w: q.w, h: s.cls, t: theme, d: Date.now() }); };
+    // boardAt er tavlen som vises: 'total', 'b_endless' eller et brett, slik det heter i done
+    let boardTab = 'mine', boardAt = 'total', boardBack = 'home', shared = null, knows = false, asking = 0;
     const safe = q => String(q).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-    function showBoard(tab = boardTab) {
-      if (!demo) showStart(); boardTab = opt.scores ? tab : 'mine'; const all = boardTab === 'all', list = all ? shared && shared.top : (P.runs || []).map((q, i) => ({ ...q, me: !i, n: new Date(q.d).toLocaleDateString(store.lang === 'no' ? 'nb' : 'en', { day: 'numeric', month: 'short' }) })), best = (P.runs || [])[0], ask = all && best && !store.nick;
-      open(`<div class="tv-top"><h2>${T.boardT}</h2></div><div class="tv-roll" tabindex="0">${opt.scores ? `<div class="tv-art" role="group">${[['mine', T.boardMine], ['all', T.boardAll]].map(([v, t]) => `<button type="button" data-a="boardtab" data-v="${v}" aria-pressed="${boardTab === v}">${t}</button>`).join('')}</div>` : ''}
+    const num = n => n.toLocaleString(store.lang), boardName = m => { if (m === 'total') return T.boardTotal; if (m === 'b_endless') return T.endlessName; const [id, two] = m.split('#'), i = E.MAPS.findIndex(q => q.id === id); return `${i + 1}. ${N.maps[i]}${two ? `, ${T.rounds[1].toLowerCase()}` : ''}`; };
+    function showBoard(tab = boardTab, m = boardAt) {
+      if (!demo) showStart(); boardTab = opt.scores ? tab : 'mine'; boardAt = m; const all = boardTab === 'all', total = m === 'total', bests = E.bestEnds(P), sum = bests.reduce((a, r) => a + r.w, 0), day = d => new Date(d).toLocaleDateString(store.lang === 'no' ? 'nb' : 'en', { day: 'numeric', month: 'short' });
+      const row = (q, i) => `<li class="${q.me ? 'me' : ''}"><b>${i + 1}</b><strong>${num(total ? q.w : q.p)}</strong><span>${safe(q.n)}<small>${q.say}</small></span></li>`, who2 = q => E.HEROES[q.h] ? hname(q.h, 1) : '', say = q => m === 'b_endless' ? T.boardRow(q.w, who2(q)) : T.boardPast(q.w, who2(q));
+      const list = all ? shared && shared.top && shared.top.map(q => ({ ...q, say: total ? T.boardOn(q.c) : say(q) })) : total ? [...bests].sort((a, b) => b.w - a.w).map(r => ({ ...r, n: boardName(r.m), say: T.points(num(r.p)) })) : E.runsOf(P, m).map((q, i) => ({ ...q, me: !i, n: day(q.d), say: say(q) }));
+      const ids = ['total', ...(FE.reached(P, E.mapOf('b_endless')) ? ['b_endless'] : []), ...[1, 2].flatMap(r => E.MAPS.map(q => E.keyOf(q.id, r)).filter(k => P.done.includes(k)))]; if (!ids.includes(m)) ids.push(m);
+      const ask = all && bests.length && !store.nick, none = total ? T.boardNoneT : m === 'b_endless' ? T.boardNone : T.boardNoneL;
+      open(`<div class="tv-top"><h2>${T.boardT}</h2></div><div class="tv-roll" tabindex="0"><label class="tv-pick"><span>${T.boardPick}</span><select>${ids.map(k => `<option value="${k}" ${k === m ? 'selected' : ''}>${boardName(k)}</option>`).join('')}</select></label>${opt.scores ? `<div class="tv-art" role="group">${[['mine', T.boardMine], ['all', T.boardAll]].map(([v, t]) => `<button type="button" data-a="boardtab" data-v="${v}" aria-pressed="${boardTab === v}">${t}</button>`).join('')}</div>` : ''}
+        ${m === 'b_endless' ? '' : `<p class="tv-note">${total ? T.boardHowT : T.boardHow}</p>`}${total && !all && sum ? `<p class="tv-sum">${T.boardSum(num(sum))}</p>` : ''}
         ${ask ? `<form class="tv-nick"><label>${T.boardNick}<input name="nick" maxlength="16" autocomplete="nickname" required></label><button class="go">${T.boardSave}</button></form>` : ''}
-        ${all && !list ? `<p>${shared === false ? T.boardOff : T.boardWait}</p>` : !list.length ? `<p>${T.boardNone}</p>` : `<ol class="tv-runs">${list.map((q, i) => `<li class="${q.me ? 'me' : ''}"><b>${i + 1}</b><strong>${q.p.toLocaleString(store.lang)}</strong><span>${safe(q.n)}<small>${T.boardRow(q.w, E.HEROES[q.h] ? hname(q.h, 1) : '')}</small></span></li>`).join('')}</ol>`}</div><div class="tv-row">${btn('x-endless', T.back)}${FE.reached(P, E.mapOf('b_endless')) ? `<button type="button" class="go" data-a="odd" data-m="b_endless">${T.bonusPlay}</button>` : ''}</div>`);
+        ${all && !list ? `<p>${shared === false ? T.boardOff : shared ? T.boardSoon : T.boardWait}</p>` : !list.length ? `<p>${none}</p>` : `<ol class="tv-runs">${list.map(row).join('')}</ol>`}</div><div class="tv-row">${btn(boardBack, T.back)}${m === 'b_endless' && FE.reached(P, E.mapOf('b_endless')) ? `<button type="button" class="go" data-a="odd" data-m="b_endless">${T.bonusPlay}</button>` : ''}</div>`);
       menu.firstChild.classList.add('tv-list');
+      const sel2 = $('.tv-pick select'); sel2.addEventListener('change', () => { boardAt = sel2.value; if (boardTab === 'all') fetchBoard(); else showBoard(); const q = $('.tv-pick select'); if (q) q.focus({ preventScroll: true }); });
       const form = $('.tv-nick'); if (form) form.addEventListener('submit', e => { e.preventDefault(); const v = form.nick.value.trim(); if (!v) return; store.nick = v; keep(); fetchBoard(); });
     }
-    // Henter tavlen for alle, og sender spillerens beste forsøk hvis det ikke er sendt før
+    // Henter tavlen for alle, og sender spillerens beste forsøk som ikke er sendt før. En server som kan alle tavlene, svarer med navnet på tavlen (m).
+    // Gjør den ikke det, kjenner den bare Endeløs vakt, og da må ingenting fra de andre brettene sendes, for det ville havnet på feil tavle
+    async function getBoard(m) {
+      const S = opt.scores, old = E.runsOf(P, 'b_endless')[0], mark = r => r.id + ':' + r.p; let q = null;
+      if (!knows) { q = await S.top(m); knows = q.m === m; }
+      if (knows) {
+        if (!store.nick) return q || S.top(m); if (!P.who) { P.who = [...root.crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); keepProg(); }
+        const sent = store.sent || {}, runs = E.bestEnds(P).filter(r => sent[r.m] !== mark(r)); q = await S.send(m, { n: store.nick, who: P.who, runs: runs.map(r => ({ m: r.m, p: r.p, w: r.w, h: r.h, t: r.t, run: r.id })) });
+        store.sent = { ...sent, ...Object.fromEntries(runs.map(r => [r.m, mark(r)])) }; keep(); return q;
+      }
+      if (m !== 'b_endless') return { soon: true };
+      if (!old || !store.nick || store.sentRun === mark(old)) return q; q = await S.send('', { n: store.nick, p: old.p, w: old.w, h: old.h, t: old.t, run: old.id }); store.sentRun = mark(old); keep(); return q;
+    }
     function fetchBoard() {
-      shared = null; showBoard('all'); const top = (P.runs || [])[0], key = top && top.id + ':' + top.p, fresh = top && store.nick && store.sentRun !== key;
-      (fresh ? opt.scores.send({ n: store.nick, p: top.p, w: top.w, h: top.h, t: top.t, run: top.id }) : opt.scores.top()).then(q => { shared = q; if (fresh) { store.sentRun = key; keep(); } }, () => { shared = false; }).then(() => { if (!dead && demo && boardTab === 'all' && $('.tv-runs, .tv-roll .tv-art')) showBoard('all'); });
+      const no = ++asking; shared = null; showBoard('all'); getBoard(boardAt).catch(() => false).then(q => { if (no !== asking) return; shared = q; if (!dead && demo && boardTab === 'all' && $('.tv-pick')) showBoard('all'); });
     }
     // Figuren på skjermen rører seg, og blinker når helten går opp et nivå
     let idolC = 0; const tryOn = () => { const me = view5 || who(), q = heroView === 'gear' && FE.GEAR.find(q => q.id === gearAt); return q ? { ...FE.lookOf(P, me), [q.slot]: q.id } : undefined; };
@@ -834,15 +854,15 @@
       const spots = E.openTo(P) + 1; if (won && isNew && !odd && ON.heroes && !s.kid) for (const id of HEROES) if (E.HEROES[id].open === spots) extra.push(T.newHero(hname(id, 1)));
       if (won && isNew && !odd && s.round !== 2) { if (!s.kid) extra.push(...SC.opened(spots)); for (const t in E.MORE) if (E.MORE[t].open === i + 1 && !s.kid) extra.push(T.newTower(N.t[t])); }
       if (won && s.kid) P.kids = { ...P.kids, [K]: Math.max((P.kids || {})[K] || 0, game.stars(true)) };
-      const run = game.rule === 'endless' && s.tech; if (run) { logRun(); const at = (P.runs || []).findIndex(r => r.id === s.seed); if (at >= 0) extra.unshift(T.place(at + 1)); }
+      const lap = game.lap(), run = game.rule === 'endless' && lap, past = lap && !run ? lap : null; if (lap) { logRun(); const l = E.runsOf(P, lap.m), at = l.findIndex(r => r.id === s.seed); if (past) extra.unshift(past.w > 0 ? T.pastText(past.w, l[0] && at > 0 && l[0].w) : T.pastNone); else if (at >= 0) extra.unshift(T.place(at + 1)); if (past && !past.counts) extra.push(T.pastEasy); }
       s.gems = 0; store.game = null; keepProg(); snd(won ? 'win' : 'lose');
       const more = won && s.tech && !odd && E.MAPS[i + 1] && (s.round !== 2 || E.roundOpen(P));
-      open(`<div class="tv-fin"><div class="tv-say2">${won && ON.stars && !odd ? starRow(s.kid ? game.stars(true) : stars) : ''}<h2>${won ? N.won : N.lost}</h2>${run ? `<p class="tv-score num">${T.points(game.score().toLocaleString(store.lang))}</p>` : ''}<p>${won ? T.wonText(game.last, name, s.lives) : T.lostText(wave, name)}${s.rec && wave ? T.record : ''}</p>
-        ${s.diff && !s.kid ? `<p>${T.diffT}: ${T.diffs[s.diff]}</p>` : ''}${s.tech && !odd ? `<p class="tv-earn">${ICON.medal}${T.earned(gems)}</p>` : ''}${odd ? `<p class="tv-free">${run ? T.end.after : T.bonusNote}</p>` : ''}${extra.map(q => `<p>${q}</p>`).join('')}
+      open(`<div class="tv-fin"><div class="tv-say2">${won && ON.stars && !odd ? starRow(s.kid ? game.stars(true) : stars) : ''}<h2>${won ? N.won : N.lost}</h2>${lap ? `<p class="tv-score num">${T.points(num(lap.p))}</p>` : ''}<p>${won ? T.wonText(game.last, name, s.lives) : T.lostText(wave, name)}${s.rec && wave ? T.record : ''}</p>
+        ${s.diff && !s.kid ? `<p>${T.diffT}: ${T.diffs[s.diff]}</p>` : ''}${past ? `<p class="tv-free">${T.pastFree}</p>` : s.tech && !odd ? `<p class="tv-earn">${ICON.medal}${T.earned(gems)}</p>` : ''}${odd ? `<p class="tv-free">${run ? T.end.after : T.bonusNote}</p>` : ''}${extra.map(q => `<p>${q}</p>`).join('')}
         ${ON.info && !s.kid ? report(won) : ''}${!won && !s.kid && s.tech && s.deck && !game.mode && DK.choose() ? `<button type="button" data-a="d-deck" data-m="${s.map}">${T.swap}</button>` : ''}${!won && !s.kid && s.tech && game.rule !== 'solo' ? advice() : ''}</div><div class="tv-foot">
         ${more ? btn('next', T.nextLv, 'go') : run ? btn('again', T.retry, 'go') : odd ? btn('bonus', T.bonus, 'go') : won ? btn('endless', T.endless, 'go') : btn('again', T.retry, 'go')}
         <div class="tv-row">${s.kid ? '' : `<button type="button" data-a="tech" class="${canBuy() || heroCan() ? 'can' : ''}">${T.tech} ${coinOf(P.gems)}</button>`}${btn('menu', T.menu)}</div>
-        ${run ? `<div class="tv-row">${btn('board', T.boardT)}${btn('home', T.end.toMap + ' ' + (nextLevel() + 1))}</div>` : won || odd ? `<div class="tv-row">${btn('again', T.again)}${more ? btn('endless', T.endless) : ''}</div>` : ''}</div></div>`);
+        ${run ? `<div class="tv-row">${btn('board', T.boardT)}${btn('home', T.end.toMap + ' ' + (nextLevel() + 1))}</div>` : won || odd ? `<div class="tv-row">${btn('again', T.again)}${more ? btn('endless', T.endless) : ''}</div>` : past && !s.kid ? `<div class="tv-row"><button type="button" data-a="board" data-m="${past.m}">${T.boardT}</button>${btn('home', T.end.toMap + ' ' + (nextLevel() + 1))}</div>` : ''}${won && !odd && s.tech ? `<p class="tv-note">${T.pastHint}</p>` : ''}</div></div>`);
       if (opt.onEnd) opt.onEnd({ theme, map: s.map, wave, won, kills: s.kills, stars });
     }
     const newFeats = () => { const l = ON.feats ? [...feats, ...reward()].map(featText) : []; feats = []; return l; };
