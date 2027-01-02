@@ -31,6 +31,7 @@
     pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
     run: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3l15 9-15 9z"/></svg>',
     gear: '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" d="M3 7h8M17 7h4M3 17h4M13 17h8"/><circle cx="14" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="2.400"/><circle cx="10" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="2.400"/></svg>',
+    globe: '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zM2.500 12h19M12 2.500c-6 6-6 13 0 19 6-6 6-13 0-19z"/></svg>',
     help: '<svg viewBox="0 0 24 24"><path d="M7.500 8.500a4.500 4.500 0 1 1 6.700 3.900c-1.500.9-2.200 1.700-2.200 3.400" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="20.500" r="1.900" fill="currentColor"/></svg>',
     star: '<svg viewBox="0 0 24 24"><path d="M12 2l3 6.500 7 .8-5.200 4.700 1.500 7L12 17.500 5.700 21l1.500-7L2 9.300l7-.8z"/></svg>'
   };
@@ -177,15 +178,11 @@
       get T() { return T; }, get N() { return N; }, get P() { return P; }, get theme() { return theme; }, get game() { return game; }, get demo() { return demo; } });
 
     // ---------- lyd ----------
-    let ac = null, lastSnd = {};
-    function snd(name, inMenu) {
-      if (!store.sound || demo && !inMenu || !ac || ac.state !== 'running') return;
-      const now = ac.currentTime; if (now - (lastSnd[name] || -1) < .07) return; lastSnd[name] = now;
-      const [type, a, b, len, vol] = { bue: ['triangle', 760, 320, .07, .05], stein: ['square', 120, 60, .12, .04], frost: ['sine', 1300, 900, .14, .035], lyn: ['sawtooth', 1500, 90, .13, .04], boom: ['triangle', 110, 38, .22, .16], gift: ['sine', 220, 480, .12, .06], snipe: ['square', 420, 60, .16, .06], ild: ['sawtooth', 90, 50, .14, .035], kill: ['triangle', 300, 520, .08, .06], build: ['square', 220, 440, .1, .045], leak: ['sawtooth', 240, 70, .4, .1], wave: ['triangle', 196, 294, .45, .12], sun: ['sine', 330, 990, .9, .14], win: ['triangle', 392, 784, .9, .14], slash: ['triangle', 900, 260, .06, .035], block: ['square', 700, 500, .05, .025], level: ['triangle', 440, 990, .35, .1], chop: ['square', 180, 90, .06, .035] }[name];
-      const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(a, now); o.frequency.exponentialRampToValueAtTime(b, now + len);
-      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(.0001, now + len); o.connect(g).connect(ac.destination); o.start(now); o.stop(now + len);
-    }
-    const wake = () => { try { ac = ac || new (root.AudioContext || root.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { /* uten lyd */ } };
+    // Alle lydene og musikken ligger i sound.js. Uten den filen er spillet stille
+    const SO = root.TowerSound ? root.TowerSound.create({ sound: () => store.sound, music: () => store.music !== false }) : null;
+    const snd = (name, inMenu) => { if (SO && !(demo && !inMenu)) SO.play(name, theme); }, wake = () => { if (SO && !dead) SO.wake(); };
+    // Musikken er rolig i menyene, og får trommer når det kommer fiender
+    const mood5 = () => { if (SO) SO.scene(theme, demo || hold || paused || !game || !game.s.busy ? 0 : game.s.foes.some(f => f.type === 'konge') ? 2 : 1); };
 
     // ---------- størrelse ----------
     function resize() {
@@ -513,7 +510,7 @@
       else if (a === 'advice') { const id = b.dataset.n; showStart(); node = id; cam = null; G = NEAR; showTech(); }
       else if (a === 'path') showHero();
       else if (a === 'skill' || a === 'perk') { spotH = a === 'skill' ? b.dataset.k : [b.dataset.w, +b.dataset.i]; heroSheet(); }
-      else if (a === 'train') { const h = build(), c = E.heroCost(h), was = E.heroLevel(h), open = E.talentsOpen(h); if (c && c <= purse() && h[spotH] < E.PATH.each) { pay(who(), -c); h[spotH]++; keepProg(); snd(E.heroLevel(h) > was ? 'level' : 'build', true); if (E.heroLevel(h) > was) glowH = 1; if (ON.feats) feats.push(...reward()); if (E.talentsOpen(h) > open) spotH = [E.heroWay(h) || 'w', h.t.length]; heroSheet(true); } }
+      else if (a === 'train') { const h = build(), c = E.heroCost(h), was = E.heroLevel(h), open = E.talentsOpen(h); if (c && c <= purse() && E.heroFull(h)) { if (!E.GLORY.most[spotH]) return; pay(who(), -c); h.glory = { ...h.glory, [spotH]: ((h.glory || {})[spotH] || 0) + 1 }; keepProg(); snd('level', true); heroSheet(true); } else if (c && c <= purse() && h[spotH] < E.PATH.each) { pay(who(), -c); h[spotH]++; keepProg(); snd(E.heroLevel(h) > was ? 'level' : 'build', true); if (E.heroLevel(h) > was) glowH = 1; if (ON.feats) feats.push(...reward()); if (E.talentsOpen(h) > open) spotH = [E.heroWay(h) || 'w', h.t.length]; heroSheet(true); } }
       else if (a === 'talent') { const h = build(); if (Array.isArray(spotH) && spotH[1] === h.t.length && h.t.length < E.talentsOpen(h)) { h.t.push(spotH[0]); keepProg(); snd('win', true); glowH = 1; heroSheet(true); } }
       else if (a === 'unhero') ask(T.askResetT, T.askHero(E.heroSpent(build())), T.askResetYes, () => { pay(who(), E.heroSpent(build())); if (who() === 'kriger') P.hero = null; else delete P.heroes[who()]; spotH = 'dmg'; keepProg(); showHero(); }, showHero);
       else if (a === 'node') { node = b.dataset.n; if (G < 50) glide(NEAR, spot(node)); sheet(); }
@@ -523,13 +520,14 @@
       else if (a === 'settings') showSettings();
       else if (a === 'home') showStart();
       else if (a === 'fx') { store.fx = store.fx === 'simple' ? 'full' : 'simple'; tired = false; keep(); b.textContent = fxText(); paint(); draw(0); }
-      else if (a === 'theme' || a === 'lang' || a === 'art') { store[a] = b.dataset.v; keep(); a === 'theme' ? showStart() : showSettings(true); const q = $(`[data-a=${a}][data-v=${b.dataset.v}]`); if (q) q.focus({ preventScroll: true }); }
+      else if (a === 'theme' || a === 'lang' || a === 'art') { store[a] = b.dataset.v; keep(); a === 'theme' || $('.tv-home') ? showStart() : showSettings(true); const q = $(`[data-a=${a}][data-v=${b.dataset.v}]`) || $(`.tv-home [data-a=${a}]`); if (q) q.focus({ preventScroll: true }); }
       else if (a === 'cont') resume(store.game);
       else if (a === 'play') { close(); if (s.offer) showCards(); }
       else if (a === 'again') { const run = () => game.mode ? SC.again() : start(s.map, s.ch, s.round, s.diff || 'normal'); if (!s.over && s.wave && game.mode !== 'test') ask(T.askAgainT, T.askAgain, T.askAgainYes, run, showPause); else run(); }
       else if (a === 'menu') { if (!s.over) save(); showStart(); greet(); }
       else if (a === 'endless') { game.keepGoing(); close(); save(); }
       else if (a === 'sound') { store.sound = !store.sound; keep(); b.textContent = soundText(); }
+      else if (a === 'music') { store.music = store.music === false; keep(); b.textContent = musicText(); }
       else if (a === 'auto') { auto = store.auto = !auto; keep(); autoT = 1; b.textContent = autoText(); }
       else if (a === 'exit') opt.onExit();
       hud();
@@ -542,8 +540,9 @@
     function visit() { if (demo || game.s.over || game.mode === 'daily' || game.mode === 'test') return; picked = sel = arm = ghost = null; save(); live = true; liveKey = builtNow(); showTech(); }
     function toGame() { const changed = live && builtNow() !== liveKey; live = false; if (changed) { const th = theme, d = game.retool(P.tech, ON.path ? build(game.s.cls) : null), sp = speed; begin(E.create(d.map, { ...d, theme: th }), false); speed = sp; save(); } close(); hold = ON.plan; resize(); hud(true); }
     const fxText = () => `${T.fx}: ${T.fxs[store.fx] || T.fxs.full}`;
+    const musicText = () => `${T.music}: ${store.music !== false ? T.on : T.off}`;
     const soundText = () => `${T.sound}: ${store.sound ? T.on : T.off}`, autoText = () => `${T.auto}: ${auto ? T.on : T.off}`;
-    box.addEventListener('click', e => { wake(); const b = e.target.closest('button'); if (!b || b.disabled || !b.dataset.a && !b.dataset.t) return; if (b.dataset.t) setPick(b.dataset.t); else act(b.dataset.a, b); });
+    box.addEventListener('click', e => { wake(); const b = e.target.closest('button'); if (!b || b.disabled || !b.dataset.a && !b.dataset.t) return; snd('tap', true); if (b.dataset.t) setPick(b.dataset.t); else act(b.dataset.a, b); });
 
     // ---------- menyer ----------
     let via = false; const backBtn = () => live ? btn('togame', T.toGame) : btn(via ? 'x-village' : 'menu', T.back); // via: smia ble åpnet fra landsbyen
@@ -571,7 +570,7 @@
       if (fresh) backdrop();
       open(`<h2>${T.settings}</h2>${choice('lang', [['en', 'English'], ['no', 'Norsk']], store.lang, T.lang)}
         ${choice('art', Object.entries(T.arts), noGL ? 'toon' : store.art, T.art, v => v === 'model' && noGL ? `disabled title="${T.noArt}"` : '')}
-        <div class="tv-row">${btn('sound', soundText())}${btn('fx', fxText())}</div><p>${T.fxText}</p>${opt.install && opt.install.ready() ? btn('install', T.install) : ''}${acc && acc.on ? btn('acc-show', T.acc) : ''}${btn('home', T.done, 'go')}`, false); resize(); if (calm) draw(0);
+        <div class="tv-row">${btn('sound', soundText())}${btn('music', musicText())}</div>${btn('fx', fxText())}<p>${T.fxText}</p>${opt.install && opt.install.ready() ? btn('install', T.install) : ''}${acc && acc.on ? btn('acc-show', T.acc) : ''}${btn('home', T.done, 'go')}`, false); resize(); if (calm) draw(0);
     }
     // Reisekartet: brettene ligger langs en vei du ruller bortover
     const STEP = 92, MH = 150, trip = i => [76 + i * STEP, 84 + Math.sin(i * 1.150 + .6) * 34], tripW = STEP * (E.MAPS.length - 1) + 160;
@@ -596,7 +595,7 @@
     function showStart(fresh) {
       live = via = false; const g = store.game, old = menu.querySelector('.tv-maps') ? menu.firstChild.scrollTop : 0, was = !fresh && $('.tv-maps') ? $('.tv-maps').scrollLeft : null, rd = round(); backdrop();
       const pick = E.MAPS.findIndex(m => m.id === store.level), lv = pick >= 0 && openLevel(pick) ? pick : nextLevel(), L = E.MAPS[lv], K = pk(L.id), top = topLevel(), [hx, hy] = trip(lv), best = E.goodFor(L.id).slice(0, 3), haveT = t => !E.TECH[t] || rank(t) > 0;
-      open(`<div class="tv-l"><div class="tv-top"><h1>${T.title}</h1><span class="tv-tools">${opt.guide ? `<a class="tv-gear" href="${opt.guide}" target="_blank" rel="noopener" aria-label="${T.guide}" title="${T.guide}">${ICON.help}</a>` : ''}<button type="button" class="tv-gear" data-a="settings" aria-label="${T.settings}" title="${T.settings}">${ICON.gear}</button></span><p class="tv-nonet" role="status"></p></div>
+      open(`<div class="tv-l"><div class="tv-top"><h1>${T.title}</h1><span class="tv-tools"><button type="button" class="tv-gear tv-lang" data-a="lang" data-v="${store.lang === 'no' ? 'en' : 'no'}" aria-label="${T.lang}: ${store.lang === 'no' ? 'Norsk' : 'English'}" title="${T.lang}">${ICON.globe}<b>${store.lang.toUpperCase()}</b></button>${opt.guide ? `<a class="tv-gear" href="${opt.guide}" target="_blank" rel="noopener" aria-label="${T.guide}" title="${T.guide}">${ICON.help}</a>` : ''}<button type="button" class="tv-gear" data-a="settings" aria-label="${T.settings}" title="${T.settings}">${ICON.gear}</button></span><p class="tv-nonet" role="status"></p></div>
         <div class="tv-themes" role="group" aria-label="${T.theme}">${IDS.map(v => `<button type="button" data-a="theme" data-v="${v}" aria-pressed="${v === theme}"><canvas width="240" height="180"></canvas><b>${X.THEMES[v][store.lang].name}</b></button>`).join('')}</div>
         ${E.roundOpen(P) ? `<div class="tv-art" role="group" aria-label="${T.round}">${[1, 2].map(v => `<button type="button" data-a="round" data-v="${v}" aria-pressed="${v === rd}">${T.rounds[v - 1]}</button>`).join('')}</div>` : ''}
         <div class="tv-maps"><div class="tv-trip${rd === 2 ? ' two' : ''}" style="width:${tripW}px;height:${MH}px"><s></s>${top < E.MAPS.length - 1 ? `<div class="tv-fog" style="left:${trip(top)[0] + 34}px"></div>` : ''}${E.MAPS.map((m, i) => { const at = `style="left:${trip(i)[0]}px;top:${trip(i)[1]}px"`; return openLevel(i) ? `<button type="button" ${at} data-a="level" data-m="${m.id}" class="${P.done.includes(pk(m.id)) ? 'done' : ''}" aria-pressed="${i === lv}" aria-label="${i + 1}. ${N.maps[i]}"><b>${i + 1}</b>${!P.done.includes(pk(m.id)) ? '' : ON.stars ? starRow((ON.heroes ? (P.hstars[who()] || {}) : P.stars || {})[pk(m.id)] || 0) : ICON.check}</button>` : `<button type="button" ${at} disabled aria-label="${T.locked(i + 1)}">${ICON.lock}</button>`; }).join('')}<canvas class="tv-me" width="132" height="132" style="left:${hx}px;top:${hy}px"></canvas></div></div></div>
@@ -651,21 +650,22 @@
       view5 = live ? game.s.cls : who(); heroView = 'path'; store.met = { ...store.met, [view5]: 1 }; const h = build(); if (h.t.length < E.talentsOpen(h)) spotH = [E.heroWay(h) || 'w', h.t.length];
       open(`<div class="tv-top">${tabs('path')}<span class="num tv-gems" title="${T.gems}"></span></div><div class="tv-path"></div><div class="tv-sheet"></div>`); menu.firstChild.classList.add('tv-tech'); heroSheet();
     }
+    const pct = q => (q * 100).toLocaleString(store.lang, { maximumFractionDigits: 1 });
     function heroSheet(refocus) {
-      const me = view5 || who(), shut = !E.heroOpen(P, me), L5 = lore(me), h = build(me), n = E.heroPts(h), lv = E.heroLevel(h), cost = E.heroCost(h), box2 = $('.tv-path'), top = box2.scrollTop, open = E.talentsOpen(h), stat = !Array.isArray(spotH), way = E.heroWay(h), wearing = heroView === 'gear';
+      const me = view5 || who(), shut = !E.heroOpen(P, me), L5 = lore(me), h = build(me), n = E.heroPts(h), lv = E.heroLevel(h), cost = E.heroCost(h), box2 = $('.tv-path'), top = box2.scrollTop, open = E.talentsOpen(h), stat = !Array.isArray(spotH), way = E.heroWay(h), peak = E.ON.glory && E.heroFull(h), glo = k => (h.glory || {})[k] || 0, wearing = heroView === 'gear';
       box2.style.setProperty('--w', A.colours(way, theme)[0]);
       box2.innerHTML = `${ON.heroes ? `<div class="tv-five" role="group" aria-label="${T.heroPick}">${HEROES.map(id => { const ok = E.heroOpen(P, id); return `<button type="button" data-a="pickhero" data-h="${id}" aria-pressed="${id === me}" aria-label="${hname(id, 1)}${ok ? '' : ', ' + T.heroShut(E.HEROES[id].open)}" class="${ok ? (store.met || {})[id] ? '' : 'can' : 'shut'}"><canvas width="120" height="120"></canvas>${ok ? '' : `<b>${ICON.lock}${E.HEROES[id].open}</b>`}</button>`; }).join('')}</div>` : ''}
-        <div class="tv-idol"><canvas width="300" height="300"></canvas><div><strong>${hname(me, 1)}</strong><b>${shut ? T.heroShut(E.HEROES[me].open) : T.heroAt(lv) + (way ? `, ${L5.ways[way]}` : '')}</b>${ON.heroes ? `<p>${L5.role}</p>` : ''}<i>${[0, 1, 2, 3, 4].map(i => `<u class="${n >= E.PATH.max || i < n % 5 ? 'on' : ''}"></u>`).join('')}</i><p>${T.heroPts(n, E.PATH.max)}</p>${n ? `${live ? '' : `<button type="button" data-a="unhero">${T.askResetYes}</button>`}` : ''}</div></div>
+        <div class="tv-idol"><canvas width="300" height="300"></canvas><div><strong>${hname(me, 1)}</strong><b>${shut ? T.heroShut(E.HEROES[me].open) : T.heroAt(lv) + (way ? `, ${L5.ways[way]}` : '')}</b>${ON.heroes ? `<p>${L5.role}</p>` : ''}<i>${[0, 1, 2, 3, 4].map(i => `<u class="${n >= E.PATH.max || i < n % 5 ? 'on' : ''}"></u>`).join('')}</i><p>${peak ? T.gloryAt(E.gloryN(h)) : T.heroPts(n, E.PATH.max)}</p>${n ? `${live ? '' : `<button type="button" data-a="unhero">${T.askResetYes}</button>`}` : ''}</div></div>
         <div class="tv-art tv-sub" role="group">${[['path', T.training], ['gear', T.outfit]].map(([v, t]) => `<button type="button" data-a="hview" data-v="${v}" aria-pressed="${heroView === v}">${t}</button>`).join('')}</div>
         ${wearing ? wardrobe(me) : `${ON.heroes ? `<div class="tv-kit" data-kit="${me}">${[...(ON.kits ? ['sun', 'men', 'hit'].map(q => [E.KITS[me][q], ...skill(q, me)]) : []), ['ult_' + me, ...L5.ult]].map(q => `<div class="tv-own">${PIC.power(q[0], theme)}<p><b>${q[1]}</b> ${q[2]}</p></div>`).join('')}</div>` : ''}
-        <div class="tv-skills">${Object.keys(E.PATH.stats).map(k => `<button type="button" data-a="skill" data-k="${k}" aria-pressed="${spotH === k}">${PIC.stat(me, k)}<span>${T.stats[k][0]}<b>${h[k]}/${E.PATH.each}</b></span></button>`).join('')}</div>
+        <div class="tv-skills">${Object.keys(E.PATH.stats).map(k => `<button type="button" data-a="skill" data-k="${k}" aria-pressed="${spotH === k}">${PIC.stat(me, k)}<span>${T.stats[k][0]}<b>${h[k]}/${E.PATH.each}${peak ? ` +${glo(k)}` : ''}</b></span></button>`).join('')}</div>
         <div class="tv-perks" role="group" aria-label="${T.perks}"><span></span>${['w', 'g', 'c'].map(w => `<strong style="color:${A.colours(w, theme)[2]}">${L5.ways[w]}</strong>`).join('')}${L5.talents.w.map((_, i) => `<span class="${i < open ? 'on' : ''}">${(i + 1) * E.PATH.talent}</span>${['w', 'g', 'c'].map(w => `<button type="button" data-a="perk" data-w="${w}" data-i="${i}" style="--c:${A.colours(w, theme)[0]}" aria-label="${L5.talents[w][i][0]}" aria-pressed="${!stat && spotH[0] === w && spotH[1] === i}" class="${h.t[i] === w ? 'got' : i === h.t.length && i < open ? 'free' : 'shut'}">${PIC.talent(me, w, i)}</button>`).join('')}`).join('')}</div>`}`;
       box2.querySelectorAll('.tv-five canvas').forEach((q, i) => ink(q, c => face(c, 'hero', HEROES[i])));
       box2.scrollTop = glowH === 1 ? 0 : top; const next = refocus && !stat && box2.querySelector('.free'); if (next) box2.scrollTop = next.offsetTop - box2.clientHeight / 2; // vis figuren ved nytt nivå, eller talentet som venter
       if (wearing) return gearSheet(me, shut, refocus);
-      const q = stat ? T.stats[spotH] : L5.talents[spotH[0]][spotH[1]], i = spotH[1], full = stat && h[spotH] >= E.PATH.each, got = !stat && h.t[i] === spotH[0], free = !shut && !stat && i === h.t.length && i < open;
-      const wait = h.t.length < open ? T.pickTalent : '', rule = shut ? T.heroShut(E.HEROES[me].open) : stat ? wait || T.heroRule : got || free ? T.talentRule : h.t[i] ? T.taken : T.needPts((i + 1) * E.PATH.talent);
-      $('.tv-sheet').innerHTML = `<div class="tv-node" aria-live="polite"><strong>${q[0]}</strong><span>${stat ? T.rank(h[spotH], E.PATH.each) : L5.ways[spotH[0]]}</span><p>${stat ? h[spotH] && !full ? `${q[1](h[spotH])} → ${q[1](h[spotH] + 1)}` : q[1](Math.max(1, h[spotH])) : q[1]}</p><p class="tv-rule">${rule}${/[.!]$/.test(rule) ? '' : '.'}</p></div>
+      const q = stat ? T.stats[spotH] : L5.talents[spotH[0]][spotH[1]], i = spotH[1], full = stat && !peak && h[spotH] >= E.PATH.each, got = !stat && h.t[i] === spotH[0], free = !shut && !stat && i === h.t.length && i < open;
+      const wait = h.t.length < open ? T.pickTalent : '', rule = shut ? T.heroShut(E.HEROES[me].open) : stat ? wait || (peak ? T.gloryRule : T.heroRule) : got || free ? T.talentRule : h.t[i] ? T.taken : T.needPts((i + 1) * E.PATH.talent);
+      $('.tv-sheet').innerHTML = `<div class="tv-node" aria-live="polite"><strong>${q[0]}</strong><span>${stat ? peak ? T.gloryAt(glo(spotH)) : T.rank(h[spotH], E.PATH.each) : L5.ways[spotH[0]]}</span><p>${stat ? peak ? `${T.glory[spotH](pct(E.gloryOf(h, spotH)))} → ${T.glory[spotH](pct(E.gloryOf(h, spotH, 1)))}` : h[spotH] && !full ? `${q[1](h[spotH])} → ${q[1](h[spotH] + 1)}` : q[1](Math.max(1, h[spotH])) : q[1]}</p><p class="tv-rule">${rule}${/[.!]$/.test(rule) ? '' : '.'}</p></div>
         <div class="tv-row">${backBtn()}${stat ? `<button type="button" data-a="train" class="go" ${shut || !cost || full || cost > purse(me) ? 'disabled' : ''}>${!cost ? T.heroTop : full ? T.statFull : `${T.buy}<small>${cost} XP</small>`}</button>` : `<button type="button" data-a="talent" class="go" ${free ? '' : 'disabled'}>${got ? T.chosen : free ? T.choosing : T.shut}</button>`}</div>`;
       menu.querySelector('.tv-top .tv-gems').innerHTML = ICON.xp + purse(me) + ' XP'; idolT = 0; idol(0);
       const f = refocus && menu.querySelector('.tv-sheet .go:not(:disabled)'); if (f) f.focus({ preventScroll: true });
@@ -805,7 +805,7 @@
       menu.querySelector('.tv-top .tv-gems').innerHTML = ICON.medal + P.gems; $('.tv-back').hidden = live || !E.techSpent(P.tech);
       menu.querySelectorAll('.tv-tree button').forEach(b => b.setAttribute('aria-pressed', b.dataset.n === node));
     }
-    const showPause = () => open(`<h2>${T.pause}</h2>${btn('play', T.play, 'go')}<button ${game.mode === 'daily' || game.mode === 'test' ? 'hidden' : ''} type="button" data-a="uptech" class="tv-up ${canBuy() || heroCan() ? 'can' : ''}">${T.tech} ${coinOf(P.gems)}</button><div class="tv-row">${btn('sound', soundText())}${btn('auto', autoText())}</div>${btn('fx', fxText())}<div class="tv-row">${btn('again', T.again)}${btn('menu', T.menu)}</div>`);
+    const showPause = () => open(`<h2>${T.pause}</h2>${btn('play', T.play, 'go')}<button ${game.mode === 'daily' || game.mode === 'test' ? 'hidden' : ''} type="button" data-a="uptech" class="tv-up ${canBuy() || heroCan() ? 'can' : ''}">${T.tech} ${coinOf(P.gems)}</button><div class="tv-row">${btn('sound', soundText())}${btn('music', musicText())}</div><div class="tv-row">${btn('auto', autoText())}${btn('fx', fxText())}</div><div class="tv-row">${btn('again', T.again)}${btn('menu', T.menu)}</div>`);
     function finish(won) {
       if (game.mode) { hold = false; const s = game.s; SC.finish(won); if (opt.onEnd) opt.onEnd({ theme, map: s.map, mode: s.mode, wave: s.wave, won, kills: s.kills, stars: 0 }); return; }
       hold = false; const s = game.s, wave = s.tech ? s.paid : won ? s.wave : s.wave - 1, i = E.MAPS.findIndex(m => m.id === s.map), name = mapName(theme, s.map), K = pk(s.map, s.round), odd = E.isBonus(s.map), first = !E.roundOpen(P), isNew = !P.done.includes(K); let gems = s.gems || 0;
@@ -821,14 +821,14 @@
       const spots = E.openTo(P) + 1; if (won && isNew && !odd && ON.heroes) for (const id of HEROES) if (E.HEROES[id].open === spots) extra.push(T.newHero(hname(id, 1)));
       if (won && isNew && !odd && s.round !== 2) extra.push(...SC.opened(spots));
       const run = game.rule === 'endless' && s.tech; if (run) { logRun(); const at = (P.runs || []).findIndex(r => r.id === s.seed); if (at >= 0) extra.unshift(T.place(at + 1)); }
-      s.gems = 0; store.game = null; keepProg(); if (won) snd('win');
+      s.gems = 0; store.game = null; keepProg(); snd(won ? 'win' : 'lose');
       const more = won && s.tech && !odd && E.MAPS[i + 1] && (s.round !== 2 || E.roundOpen(P));
-      open(`${won && ON.stars && !odd ? starRow(stars) : ''}<h2>${won ? N.won : N.lost}</h2>${run ? `<p class="tv-score num">${T.points(game.score().toLocaleString(store.lang))}</p>` : ''}<p>${won ? T.wonText(game.last, name, s.lives) : T.lostText(wave, name)}${s.rec && wave ? T.record : ''}</p>
+      open(`<div class="tv-fin"><div class="tv-say2">${won && ON.stars && !odd ? starRow(stars) : ''}<h2>${won ? N.won : N.lost}</h2>${run ? `<p class="tv-score num">${T.points(game.score().toLocaleString(store.lang))}</p>` : ''}<p>${won ? T.wonText(game.last, name, s.lives) : T.lostText(wave, name)}${s.rec && wave ? T.record : ''}</p>
         ${s.diff ? `<p>${T.diffT}: ${T.diffs[s.diff]}</p>` : ''}${s.tech && !odd ? `<p class="tv-earn">${ICON.medal}${T.earned(gems)}</p>` : ''}${odd ? `<p class="tv-free">${run ? T.end.after : T.bonusNote}</p>` : ''}${extra.map(q => `<p>${q}</p>`).join('')}
-        ${ON.info ? report(won) : ''}${!won && s.tech && game.rule !== 'solo' ? advice() : ''}
+        ${ON.info ? report(won) : ''}${!won && s.tech && game.rule !== 'solo' ? advice() : ''}</div><div class="tv-foot">
         ${more ? btn('next', T.nextLv, 'go') : run ? btn('again', T.retry, 'go') : odd ? btn('bonus', T.bonus, 'go') : won ? btn('endless', T.endless, 'go') : btn('again', T.retry, 'go')}
         <div class="tv-row"><button type="button" data-a="tech" class="${canBuy() || heroCan() ? 'can' : ''}">${T.tech} ${coinOf(P.gems)}</button>${btn('menu', T.menu)}</div>
-        ${run ? `<div class="tv-row">${btn('board', T.boardT)}${btn('home', T.end.toMap + ' ' + (nextLevel() + 1))}</div>` : won || odd ? `<div class="tv-row">${btn('again', T.again)}${more ? btn('endless', T.endless) : ''}</div>` : ''}`);
+        ${run ? `<div class="tv-row">${btn('board', T.boardT)}${btn('home', T.end.toMap + ' ' + (nextLevel() + 1))}</div>` : won || odd ? `<div class="tv-row">${btn('again', T.again)}${more ? btn('endless', T.endless) : ''}</div>` : ''}</div></div>`);
       if (opt.onEnd) opt.onEnd({ theme, map: s.map, wave, won, kills: s.kills, stars });
     }
     const newFeats = () => { const l = ON.feats ? [...feats, ...reward()].map(featText) : []; feats = []; return l; };
@@ -893,7 +893,7 @@
       const raw = last ? ts - last : 0, dt = Math.min(.05, raw / 1000); last = ts;
       // Klarer ikke enheten 3D-stilen i god fart, blir bildet litt grovere og til slutt skyggene enklere
       if (raw && raw < 400 && !paused) { pace += raw; if (++paceN >= 50) { if (pace / paceN > 27 && !tired && ON.alive && store.fx !== 'simple') tired = true; else if (pace / paceN > 27 && sharp > .45 && solid()) { sharp *= .8; if (sharp < .6) M3.lighten(); paint(); } pace = paceN = 0; } }
-      if (!calm) idol(dt); SC.tick(dt);
+      if (!calm) idol(dt); SC.tick(dt); mood5();
       // Små 3D-bilder lages på samme lerret som brettet. Står spillet stille bak et vindu man ser gjennom, tegnes brettet på nytt
       if (paused || demo && calm) { if (game && M3 && M3.used && !menu.querySelector('.tv-list')) draw(0); return; }
       if (slow > 0) slow -= dt; if (!hold) for (let i = 0; i < (demo ? 1 : speed); i++) game.advance(slow > 0 ? dt * .3 : dt);
@@ -931,7 +931,7 @@
       if (n) { if (game.unlocked(n) && game.s.gold >= game.price(n)) setPick(n); }
       else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); act('go'); }
     };
-    const onHide = () => { if (document.hidden) hidAt = performance.now(); else back(); if (document.hidden && !demo && !game.s.over) { save(); if (menu.hidden) showPause(); } };
+    const onHide = () => { if (SO) SO.sleep(document.hidden); if (document.hidden) hidAt = performance.now(); else back(); if (document.hidden && !demo && !game.s.over) { save(); if (menu.hidden) showPause(); } };
     box.addEventListener('pointerdown', () => { idle = 0; }, true); box.addEventListener('keydown', () => { idle = 0; }, true);
     document.addEventListener('keydown', onKey); document.addEventListener('visibilitychange', onHide); root.addEventListener('pageshow', back); box.addEventListener('contextrestored', later, true);
     const ro = new ResizeObserver(resize); ro.observe(box); ro.observe(stage);
@@ -956,7 +956,7 @@
       pause() { if (!demo && menu.hidden) showPause(); },
       save: () => demo || game.s.over ? null : game.save(),
       get game() { return game; },
-      destroy() { save(); dead = true; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onHide); root.removeEventListener('pageshow', back); clearTimeout(redoT); if (ac) ac.close(); if (M3) M3.free(); box.remove(); }
+      destroy() { save(); dead = true; cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onHide); root.removeEventListener('pageshow', back); clearTimeout(redoT); if (SO) SO.close(); if (M3) M3.free(); box.remove(); }
     };
   }
   root.TowerWatch = { mount };
