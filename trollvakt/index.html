@@ -30,7 +30,7 @@
     navigator.serviceWorker?.register('sw.js').catch(() => {});
   }
   // Poengtavlen for Endeløs vakt. Uten adresse viser spillet bare spillerens egne poeng. Se publisering/poengtavle.md
-  const SCORES = '';
+  const SCORES = 'https://scores.gamemfd.app';
   const start = d => { spill = TowerWatch.mount(document.getElementById('spill'), { resume: d && d.game, sync: web ? null : sync, account, install, scores: web ? TowerBoard.connect(SCORES) : null, guide: 'https://gamemfd.app/guides/tower-watch/' }); };
   const hot = window.claude?.hot;
   hot?.snapshot(() => ({ game: spill?.save() || null }));
