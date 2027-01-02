@@ -884,7 +884,8 @@
       // Klarer ikke enheten 3D-stilen i god fart, blir bildet litt grovere og til slutt skyggene enklere
       if (raw && raw < 400 && !paused) { pace += raw; if (++paceN >= 50) { if (pace / paceN > 27 && !tired && ON.alive && store.fx !== 'simple') tired = true; else if (pace / paceN > 27 && sharp > .45 && solid()) { sharp *= .8; if (sharp < .6) M3.lighten(); paint(); } pace = paceN = 0; } }
       if (!calm) idol(dt); SC.tick(dt);
-      if (paused || demo && calm) return;
+      // Små 3D-bilder lages på samme lerret som brettet. Står spillet stille bak et vindu man ser gjennom, tegnes brettet på nytt
+      if (paused || demo && calm) { if (game && M3 && M3.used && !menu.querySelector('.tv-list')) draw(0); return; }
       if (slow > 0) slow -= dt; if (!hold) for (let i = 0; i < (demo ? 1 : speed); i++) game.advance(slow > 0 ? dt * .3 : dt);
       if (game.mode === 'test') { game.s.lives = 99; game.s.gold = Math.max(game.s.gold, 9999); } tally(dt);
       if (demo && !game.s.busy) { game.s.wave = 9; game.startWave(); } if (demo) game.s.lives = 20;
