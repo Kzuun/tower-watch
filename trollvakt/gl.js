@@ -155,12 +155,14 @@ vec3 u=mix(deep*1.5,deep*.75,smoothstep(.55,1.,w))*(sky*.7+lc*(.55+.12*a)*mix(.6
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ready = false; });
     canvas.addEventListener('webglcontextrestored', () => { try { init(); if (api.onback) api.onback(); } catch (e) { ready = false; } });
     const api = {
-      pen, still, SE, get ok() { return ready && !gl.isContextLost(); }, onback: null,
+      // used: et lite bilde er tegnet over brettet siden sist brettet ble tegnet
+      pen, still, SE, used: false, get ok() { return ready && !gl.isContextLost(); }, onback: null,
       // b: synlig del av bakken i ruter [x0, y0, x1, y1]. L: lys { ld, sun, sky, gnd, deep }
       scene(img, mask, b, L) { box = b; const l = Math.hypot(...L.ld); look = { ...L, ld: L.ld.map(q => q / l) }; sun = sunFor(look.ld); picture(tex, img, 0); picture(wet, mask, 1); upload(still, stat, gl.STATIC_DRAW); shadows(stat, 0, 0); },
       // cam: [px per rute, x0, y0] i piksler på lerretet
       frame(px, x0, y0, time) {
         const w = canvas.width, h = canvas.height, cam = [2 * px / w, 2 * px / h, 2 * x0 / w - 1, 1 - 2 * y0 / h]; upload(pen, dyn, gl.DYNAMIC_DRAW); shadows(dyn, 1, time);
+        api.used = false;
         gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         use(P.model, cam, time); batchDraw(dyn); batchDraw(stat);
         use(P.ground, cam, time); const u = P.ground.u; gl.uniform4fv(u.box, box); gl.uniform1i(u.img, 0); gl.uniform1i(u.wet, 1); gl.uniform3fv(u.deep, look.deep); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, wet); gl.bindVertexArray(quad); gl.depthFunc(gl.LEQUAL); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null);
@@ -168,7 +170,7 @@ vec3 u=mix(deep*1.5,deep*.75,smoothstep(.55,1.,w))*(sky*.7+lc*(.55+.12*a)*mix(.6
       // tegner det som ligger i pennen som et lite bilde med gjennomsiktig bakgrunn
       icon(c, dx, dy, s, px, cx, cy, L) {
         if (canvas.width < 176 || canvas.height < 176) canvas.width = canvas.height = 256;
-        const S = Math.min(canvas.width, canvas.height, 256), k = px * S / s; if (S < 8) return; upload(pen, dyn, gl.DYNAMIC_DRAW);
+        const S = Math.min(canvas.width, canvas.height, 256), k = px * S / s; if (S < 8) return; api.used = true; upload(pen, dyn, gl.DYNAMIC_DRAW);
         const sv = sun, lk = look, l = Math.hypot(...L.ld); look = { ...L, ld: L.ld.map(q => q / l) }; sun = new Float32Array(16); sun[12] = 9; sun[15] = 1; gl.viewport(0, canvas.height - S, S, S); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); use(P.model, [2 * k / S, 2 * k / S, 2 * cx / s - 1, 1 - 2 * cy / s], 0); batchDraw(dyn); sun = sv; look = lk; gl.bindVertexArray(null); c.drawImage(canvas, 0, 0, S, S, dx, dy, s, s);
       },
       lighten() { if (size <= 512) return; size = 512; maps.forEach(m => { gl.deleteTexture(m.t); gl.deleteFramebuffer(m.f); }); maps = [shadowMap(), shadowMap()]; shadows(stat, 0, 0); },

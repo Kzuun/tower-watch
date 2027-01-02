@@ -531,7 +531,7 @@
         for (const q of splats || []) splat(q, t - q.at);
         g.frame(cam[0], cam[1], cam[2], t);
       },
-      lighten: () => g.lighten(),
+      lighten: () => g.lighten(), get used() { return g.used; },
       icon(c, x, y, s, theme, type, zoom = 1) { if (!g.ok) return false; m.reset(); tower(m, theme, type, 0, null, .75, { t: 2, k: 0, d: 1 }); g.icon(c, x, y, s, s * .78 * zoom, s * .5, s * .8, LOOK[theme]); return true; },
       portrait(c, x, y, s, theme) { if (!g.ok) return false; m.reset(); m.push(0, 0, 0, .75); FOE[theme].konge(m, { ph: .6, amp: .5, t: 1 }); m.pop(); g.icon(c, x, y, s, s * .84, s * .48, s * .93, LOOK[theme]); return true; },
       // Bilde av en fiende eller helten, til tekstfeltet og menyene
