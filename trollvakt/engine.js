@@ -708,7 +708,17 @@
   }
   // Større bølger: size ganger så mange fiender, og litt lenger mellom hver. Hver fiende tåler hp ganger så mye. Siste tall er andelen av gull, kampglød og soloppgang hver fiende gir, så summen er den samme.
   const CROWD = { size: 1.8, gap: 1.5, top: 60, hp: 0.7 };
-  const waveGroups = (n, last, id) => { const g = plainGroups(n, last, id); return ON.crowd ? g.map(([t, c, gap, wait]) => { if (t === 'konge') return [t, c, gap, wait]; const k = Math.max(c, Math.min(CROWD.top, Math.round(c * CROWD.size))); return [t, k, gap * CROWD.gap, wait * CROWD.size, c / k]; }).map(([t, c, gap, wait, part]) => id === 'b_ants' && t !== 'konge' ? [t, Math.round(c * 2.6), gap / 2.6, wait, part / 2.6] : [t, c, gap, wait, part]) : g; };
+  const crowdGroups = (n, last, id) => { const g = plainGroups(n, last, id); return ON.crowd ? g.map(([t, c, gap, wait]) => { if (t === 'konge') return [t, c, gap, wait]; const k = Math.max(c, Math.min(CROWD.top, Math.round(c * CROWD.size))); return [t, k, gap * CROWD.gap, wait * CROWD.size, c / k]; }).map(([t, c, gap, wait, part]) => id === 'b_ants' && t !== 'konge' ? [t, Math.round(c * 2.6), gap / 2.6, wait, part / 2.6] : [t, c, gap, wait, part]) : g; };
+  // Høyst én helbreder per seks andre fiender, spredt utover hele bølgen så de ikke holder hverandre i live. Resten byttes mot flere av de andre i bølgen, og gullet i bølgen er det samme.
+  const HEALERS = { per: 6, most: 80, part: 0.7 };
+  function waveGroups(n, last, id) {
+    const g = crowdGroups(n, last, id), h = g.find(q => q[0] === 'lege'), rest = g.filter(q => q[0] !== 'lege' && q[0] !== 'konge'); if (!h || !rest.length) return g;
+    const gold = l => l.reduce((a, [t, c, , , part = 1]) => a + FOES[t].gold * c * part, 0), all = rest.reduce((a, q) => a + q[1] * WORTH[q[0]], 0);
+    const swap = top => rest.map(([t, c, gap, wait, part = 1]) => { const k = Math.max(c, Math.min(HEALERS.most, Math.round(c * (1 + (h[1] - top) * WORTH.lege * HEALERS.part / all)))); return [t, k, gap * c / k, wait, part]; });
+    let top = h[1]; while (top > 1 && swap(top).reduce((a, q) => a + q[1], 0) < top * HEALERS.per) top--;
+    const more = swap(top), end = Math.max(h[3] + h[1] * h[2], ...more.map(q => q[3] + q[1] * q[2])), few = ['lege', top, (end - h[3]) / top, h[3], h[4]], f = (gold([...rest, h]) - gold([few])) / gold(more);
+    return g.map(q => q === h ? few : q[0] === 'konge' ? q : (([t, c, gap, wait, part]) => [t, c, gap, wait, part * f])(more[rest.indexOf(q)]));
+  }
   function plainGroups(n, last, id) {
     const b = BONUS.find(m => m.id === id); if (b && b.rule === 'boss') return [['konge', n === last ? 3 : 1 + (n > 3) + (n > 7), 6, 0]];
     if (ON.waves && MOOD[id]) return moodWave(MOOD[id], n, last, 1);
@@ -878,7 +888,7 @@
     }
     const clearBonus = n => 18 + n * 4 + 20 * card('income') + 10 * rank('tax') + Math.min(60 * rank('bank'), Math.floor(s.gold * 0.05 * rank('bank'))) + s.towers.reduce((a, t) => a + (t.type === 'horn' && stats(t).income || 0), 0);
     const canStart = () => !test && !s.over && !s.queue.length && !s.offer;
-    const groups = n => { const k = mod('count'), g = waveGroups(n, last, tune); return k === 1 ? g : g.map(([t, c, gap, wait, part = 1]) => { if (t === 'konge') return [t, c, gap, wait, part]; const m = Math.max(1, Math.round(c * k)); return [t, m, gap * c / m, wait, part * c / m]; }); };
+    const groups = n => { const k = mod('count'), g = waveGroups(n, last, tune); return k === 1 ? g : g.map(([t, c, gap, wait, part = 1]) => { if (t === 'konge') return [t, c, gap, wait, part]; const m = Math.max(1, Math[t === 'lege' ? 'floor' : 'round'](c * k)); return [t, m, gap * c / m, wait, part * c / m]; }); };
     // Treningsplassen: send inn fiender når som helst. like er hvor seige de er
     function send(type, n, king, like) {
       if (!test || s.queue.length + s.foes.length > 90) return false; s.power = like; s.wave++; s.busy = true; s.t0 = s.time;
@@ -1329,5 +1339,5 @@
     };
   }
   const MODES = ['first', 'strong', 'full', 'near', 'heal'];
-  return { MODES, DIFF, MODS, TOUGH, ENDLESS, bestRuns, treeSize, treeHas, BONUS, mapOf, isBonus, KINGS, kingOf, LINK, STACK, POOL, LASER, WARD, PULSE, OUTER, endless, pathCost, ON, OIL, EMBER, HEROES, heroOpen, heroXp, GOOD, matchOf, goodFor, CROWD, MOOD, HERO, DIGS, POWERS, KITS, OLDKIT, SUNS, CHALLENGES, CARDS, RISKS, RISK_XP, HEAL_R, SEE_R, PATH, heroPts, heroLevel, heroWay, heroCost, heroSpent, talentsOpen, starXp, challengeXp, create, MAPS, TOWERS, FOES, LEVELS, SPECS, SPEC_LV, COLS, ROWS, TECH, needOf, techCost, techMet, techOpen, techSpent, upgradeProgress, moreMaps, mergeProgress, openTo, gemsFor, firstWin, keyOf, roundOpen, openTo2, STEP };
+  return { MODES, DIFF, MODS, TOUGH, ENDLESS, bestRuns, treeSize, treeHas, BONUS, mapOf, isBonus, KINGS, kingOf, LINK, STACK, POOL, LASER, WARD, PULSE, OUTER, endless, pathCost, ON, OIL, EMBER, HEROES, heroOpen, heroXp, GOOD, matchOf, goodFor, CROWD, HEALERS, MOOD, HERO, DIGS, POWERS, KITS, OLDKIT, SUNS, CHALLENGES, CARDS, RISKS, RISK_XP, HEAL_R, SEE_R, PATH, heroPts, heroLevel, heroWay, heroCost, heroSpent, talentsOpen, starXp, challengeXp, create, MAPS, TOWERS, FOES, LEVELS, SPECS, SPEC_LV, COLS, ROWS, TECH, needOf, techCost, techMet, techOpen, techSpent, upgradeProgress, moreMaps, mergeProgress, openTo, gemsFor, firstWin, keyOf, roundOpen, openTo2, STEP };
 });
