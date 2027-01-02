@@ -151,3 +151,9 @@ Spillet fyller elementet det får og tilpasser seg bredt eller høyt format. Val
 Spilleren velger mellom tegneserie (`art.js`) og animerte 3D-modeller i innstillingene. 3D-stilen er `gl.js` (liten WebGL 2-tegner uten biblioteker) og `models.js` (modeller, landskap og animasjon). Begge legger rutene på samme sted på skjermen, så trykk og effekter er felles. Uten WebGL 2, eller om de to filene utelates, brukes tegneserie. Går 3D-stilen tregt, senkes oppløsningen automatisk.
 
 Testutgaven på nett samler alt i én index.html. Skriptene må derfor ikke inneholde slutt-taggen for script eller starten på en HTML-kommentar.
+
+## Landsbyen og XP for achievements
+
+- Landsbyen er 760 x 900 og større enn skjermen. Kameraet følger helten (`paint` og `tick` i `screens.js`). `walker` i `village.js` finner veien rundt husene. `AT` sier hvor bygningene står, `DOOR` hvor helten stiller seg, og `BLOCK` hva den må gå rundt.
+- Hver achievement gir like mye XP som poengene den er verdt, én gang, til helten som kjemper eller er valgt (`cash` i `feats.js`). `ach.xp` husker hva som er betalt ut, også for det som var nådd før.
+- Små 3D-bilder tegnes på samme lerret som brettet (`used` i `gl.js`). Står spillet stille bak et vindu, tegner `frame` i `view.js` brettet på nytt.
