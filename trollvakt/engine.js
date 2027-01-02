@@ -721,6 +721,11 @@
   }
   // De ti beste forsøkene i endeløs modus. id er frøet til kampen, så det samme forsøket aldri står to ganger
   const bestRuns = list => { const by = {}; for (const r of list) if (r && r.p > 0 && !(by[r.id] && by[r.id].p >= r.p)) by[r.id] = r; return Object.values(by).sort((a, b) => b.p - a.p).slice(0, 10); };
+  // Uten slutt på vanlige brett: de tre beste forsøkene for hvert brett ligger i p.ends, med samme navn på brettet som i done. Endeløs vakt ligger i p.runs
+  const runsOf = (p, m) => (m === 'b_endless' ? p.runs : (p.ends || {})[m]) || [];
+  const putRun = (p, m, r) => { const l = bestRuns([...runsOf(p, m), r]); if (m === 'b_endless') p.runs = l; else p.ends = { ...p.ends, [m]: l.slice(0, 3) }; };
+  // Det beste forsøket på hvert brett. Summen av bølgene er det spilleren har på totaltavlen
+  const bestEnds = p => [...(runsOf(p, 'b_endless').length ? ['b_endless'] : []), ...Object.keys(p.ends || {})].map(m => ({ m, ...runsOf(p, m)[0] })).filter(r => r.w > 0);
   // Egne brett: koden er navnet, og den nyeste raden vinner, også når den sier at brettet er slettet (x)
   const bothMaps = (a = [], b = []) => { const by = {}; for (const q of [...a, ...b]) if (q && q.c && !(by[q.c] && by[q.c].at >= q.at)) by[q.c] = q; return Object.values(by).sort((a, b) => b.at - a.at).slice(0, 60); };
   // Fra versjon 25: utstyr og bonusbrett som er låst opp (own), achievements (ach) og det heltene har på seg (look)
@@ -729,6 +734,7 @@
     if (top.own || low.own) out.own = [...new Set([...(top.own || []), ...(low.own || [])])];
     if (top.ach || low.ach) out.ach = both(top.ach, low.ach);
     if (top.runs || low.runs) out.runs = bestRuns([...(top.runs || []), ...(low.runs || [])]);
+    if (top.ends || low.ends) { out.ends = {}; for (const m in { ...top.ends, ...low.ends }) out.ends[m] = bestRuns([...runsOf(top, m), ...runsOf(low, m)]).slice(0, 3); }
     for (const k of ['met', 'days', 'trips', 'hard', 'kids']) if (top[k] || low[k]) out[k] = both(top[k], low[k]);
     if (top.maps || low.maps) out.maps = bothMaps(top.maps, low.maps);
     if (top.look || low.look) out.look = { ...low.look, ...top.look };
@@ -749,8 +755,6 @@
   // Runde to er de samme brettene med seigere fiender (hp2 i MAPS), og fortsetter der brett 50 slapp.
   const far = (mapId, round) => { const i = Math.max(0, MAPS.findIndex(m => m.id === mapId)), top = MAPS.length - 1, one = i => i < 7 ? i : i < 16 ? 6 + (i - 6) * 0.85 : 13.65 + (i - 15) * 0.42; return round === 2 ? one(top) + i * 0.18 : one(i); };
   const gemsFor = (mapId, n, round) => Math.round(Math.ceil(n / 4) * (1 + 0.15 * far(mapId, round)));
-  // Uendelig modus gir mindre og mindre per bølge, så det lønner seg å gå videre til nye brett
-  const endless = (n, last) => n > last ? 0.4 * last / n : 1;
   // Ekstra XP: stjerne to og tre på et brett, og første gang en utfordring klares
   const starXp = (mapId, round) => Math.round(5 + 2 * far(mapId, round)), challengeXp = (mapId, c, round) => Math.round((15 + 3 * far(mapId, round)) * (0.6 + 2 * CHALLENGES[c]));
   const firstWin = (mapId, round) => Math.round(15 + 3 * far(mapId, round));
@@ -842,6 +846,7 @@
     // Felter som kom til senere. Et spill lagret før de fantes, får dem her.
     s.ch = s.ch || []; const has = c => s.ch.includes(c); if (!saved && has('life')) s.lives = 1; if (!saved && (s.mods || []).includes('glass')) s.lives = MODS.glass.lives; if (!saved && opts.lives) s.lives = opts.lives;
     if (!s.tough) s.tough = s.round !== 2 ? map.hp : saved ? OLD2[MAPS.indexOf(map)] || map.hp2 : map.hp2; // et påbegynt spill beholder styrken det startet med
+    if (s.endless && s.kills0 === undefined) s.kills0 = s.kills; // lagret før uten slutt fikk egne poeng
     if (!s.life0) s.life0 = saved ? 20 + 3 * rank('lives') : s.lives;
     s.seed = s.seed || 1; s.cards = s.cards || []; s.units = s.units || []; s.bombs = s.bombs || []; s.oil = s.oil || []; s.fields = s.fields || []; s.by = s.by || {}; s.leaks = s.leaks || {}; s.gone = s.gone || []; s.made = s.made || {}; s.lost = s.lost || 0; s.work = s.work || {}; s.cd = s.cd || { men: 12, hit: 18 }; if (s.cd.ult === undefined) s.cd.ult = 15; s.guns = s.guns || []; s.traps = s.traps || []; s.rolls = s.rolls || []; s.mines = s.mines || []; s.blades = s.blades || []; s.slams = s.slams || []; const kit = ON.kits && ON.hero ? KITS[cls] : OLDKIT, SUN = SUNS[kit.sun], sunny = k => s.sunT > 0 && kit.sun === k;
     const card = id => s.cards.reduce((a, c) => a + (c === id ? 1 : 0), 0);
@@ -852,7 +857,7 @@
     const topLv = Math.min(has('low') ? 3 : 9, s.tech ? 4 + rank('lv5') + rank('lv6') : 6), tough = s.tech || rule ? s.tough : 1;
     const share = f => f.part || 1;
     const hpScale = n => test ? s.power || 1 : mod('hp') * grade.hp * hpAt(n);
-    const hpAt = n => rule === 'endless' ? tough * Math.pow(ENDLESS.grow, n - 1) * Math.pow(ENDLESS.steep, Math.max(0, n - 20) ** 2) * (1 + 0.2 * card('r_hp')) : tough * Math.pow(1.135, n - 1) * (n > 20 ? Math.pow(1.06, n - 20) : 1) * (has('hard') ? 1.4 : 1) * (1 + 0.2 * card('r_hp'));
+    const hpAt = n => rule === 'endless' ? tough * Math.pow(ENDLESS.grow, n - 1) * Math.pow(ENDLESS.steep, Math.max(0, n - 20) ** 2) * (1 + 0.2 * card('r_hp')) : tough * Math.pow(1.135, n - 1) * (n > 20 ? Math.pow(1.06, n - 20) : 1) * (s.endless ? Math.pow(ENDLESS.steep, Math.max(0, n - last) ** 2) : 1) * (has('hard') ? 1.4 : 1) * (1 + 0.2 * card('r_hp'));
     const xpRate = () => 1 + s.ch.reduce((a, c) => a + CHALLENGES[c], 0) + RISK_XP * RISKS.reduce((a, c) => a + card(c), 0);
     const kindsFull = type => has('few') && !s.towers.some(t => t.type === type) && new Set(s.towers.map(t => t.type)).size >= 3;
     const mine = type => (s.deck ? s.deck.includes(type) : !s.tech || !MORE[type]) && (s.kid || MORE[type] || !s.tech || !TECH[type] || rank(type) > 0 || !!s.deck && !!mode); // er tårnet med i denne runden
@@ -1034,7 +1039,7 @@
       if (f.sh > 0 && !dot) { f.sh--; f.hit = f.jolt = s.time; emit('block', { x: f.x, y: f.y, off: !f.sh }); return; }
       const armor = f.armor * Math.pow(0.75, card('armor'));
       let d = pierce ? dmg : Math.max(dmg * 0.25, dmg - armor);
-      d *= matchOf(src, f.type); if (rule === 'endless' && (src === 'sun' || src === 'hit' || src === 'men')) d *= Math.min(1, 15 / f.w); // det som tar en andel av livet, ville ellers holdt evig
+      d *= matchOf(src, f.type); if ((rule === 'endless' || s.endless) && (src === 'sun' || src === 'hit' || src === 'men')) d *= Math.min(1, (s.endless ? last : 15) / f.w); // det som tar en andel av livet, ville ellers holdt evig
       if (f.type === 'konge' || f.type === 'berg') d *= 1 + 0.05 * rank('vbo'); if (f.left < 2.5) d *= 1 + 0.06 * rank('vend');
       if (s.tech && TOWERS[src]) d *= (1 + 0.07 * rank('ssky') * (FOES[f.type].air ? 1 : 0)) * (1 + 0.07 * rank('sgho') * (f.type === 'skygge' || f.type === 'grave' ? 1 : 0)) * (1 + 0.05 * rank('snew') * (s.time - f.born < 8 ? 1 : 0)) * (1 + 0.05 * rank('sslow') * (f.slowT > s.time || f.stunT > s.time ? 1 : 0)) * (1 + 0.05 * rank('scrowd') * (s.foes.length >= 12 ? 1 : 0)) * (1 + 0.03 * rank('rit') * (f.hp < f.max / 2 ? 1 : 0)) * (1 + 0.05 * rank('tboss') * (f.w % 10 === 0 || f.w === last ? 1 : 0));
       if (s.sunT > 0) d *= 1 + SUN.more + 0.1 * rank('zeal') + 0.07 * rank('rsun');
@@ -1249,8 +1254,8 @@
     function redraw() { if (!canRedraw()) return false; s.redrawn = 1; deal(); return true; }
     function deal() {
       const pool = [...Object.keys(TOWERS).filter(t => unlocked(t)).map(t => 't_' + t), ...CARDS.filter(c => (ON.hero || c !== 'hero') && (ON.powers || c !== 'power') && !(rule === 'solo' && ['rate', 'range', 'cheap', 'gold', 'income'].includes(c)))], out = [], risks = RISKS.filter(c => rule !== 'solo' || c !== 'r_gold');
-      while (out.length < (rank('tcard') ? 3 : 2) + (free ? 1 : 0)) out.push(pool.splice(Math.floor(roll() * pool.length), 1)[0]);
-      s.offer = free ? out : [...out, risks[Math.floor(roll() * risks.length)]]; // de vanskelige kortene gir flere medaljer, så de er ikke med der det ikke gis noen
+      while (out.length < (rank('tcard') ? 3 : 2) + (free || s.endless ? 1 : 0)) out.push(pool.splice(Math.floor(roll() * pool.length), 1)[0]);
+      s.offer = free || s.endless ? out : [...out, risks[Math.floor(roll() * risks.length)]]; // de vanskelige kortene gir flere medaljer, så de er ikke med der det ikke gis noen
       emit('cards', {});
     }
     function pickCard(i) {
@@ -1491,7 +1496,7 @@
       if (s.lives <= 0 && rank('stand') && !s.stood && !has('life')) { s.stood = true; s.lives = 5; shine(); emit('stand', {}); }
       if (s.lives <= 0) { s.over = 'lost'; emit('lose', {}); return; }
       const clearOf = n => !s.queue.some(q => q.w <= n) && !s.foes.some(f => f.w <= n);
-      while (s.tech && s.paid < s.wave && clearOf(s.paid + 1)) { s.paid++; const q = free ? 0 : gemsFor(map.id, Math.min(s.paid, last), s.round) * endless(s.paid, last) * grade.pay * (1 + 0.04 * rank('tlu')) * (1 + 0.1 * rank('luck')) * xpRate() + (s.luck || 0) + 1e-9, g = Math.floor(q); s.luck = q - g; if (rule === 'endless') s.score = (s.score || 0) + ENDLESS.wave * s.paid; emit('beat', { n: s.paid, g }); if (ON.cards && !s.kid && s.paid % 5 === 0 && (s.paid < last || s.endless) && !s.offer) deal(); }
+      while (s.tech && s.paid < s.wave && clearOf(s.paid + 1)) { s.paid++; const q = free || s.endless ? 0 : gemsFor(map.id, s.paid, s.round) * grade.pay * (1 + 0.04 * rank('tlu')) * (1 + 0.1 * rank('luck')) * xpRate() + (s.luck || 0) + 1e-9, g = Math.floor(q); if (!free && !s.endless) s.luck = q - g; if (rule === 'endless') s.score = (s.score || 0) + ENDLESS.wave * s.paid; emit('beat', { n: s.paid, g }); if (ON.cards && !s.kid && s.paid % 5 === 0 && (s.paid < last || s.endless) && !s.offer) deal(); }
       if (s.busy && !s.queue.length && !s.foes.length) {
         s.busy = false; s.calm = s.leak === s.wave ? 0 : (s.calm || 0) + 1; if (s.hero && !s.hero.back && (pk('magiker', 6, 'g') || pk('bygger', 6, 'g'))) s.hero.hp = heroHp(); if (rank('repair') && !has('life') && s.wave % (6 - rank('repair')) === 0) s.lives++; if (pk('bygger', 3, 'g') && !has('life') && s.wave % 3 === 0) s.lives++;
         const g = clearBonus(s.wave); s.gold += g; for (const t of s.towers) if (t.type === 'gruve') t.n = 1; emit('clear', { g });
@@ -1503,14 +1508,20 @@
       if (!f.under || !(pk('skytter', 6, 'w') || pk('aander', 6, 'c'))) return null; const big = f.type === 'konge', q = big ? BURROW : DIG, left = big ? q.cycle - (s.time - f.born) % q.cycle : q.under - (s.time - f.born + f.id * 0.37) % q.cycle;
       const g = ground[f.r]; return at(g, Math.min(g.len - 1.5, f.d + Math.max(0, f.v) * Math.max(0, left)));
     }
+    // Det som teller på poengtavlene: brettet, bølgene og poengene. På vanlige brett teller bare det som kommer etter at brettet er slått.
+    // counts er usann på lett og i barnemodus, der fiendene er svakere
+    function lap() {
+      if (!s.tech) return null; if (rule === 'endless') return { m: map.id, w: s.paid, p: (s.score || 0) + s.kills, counts: true };
+      if (!s.endless || free) return null; const w = s.paid - last; return { m: keyOf(map.id, s.round), w, p: ENDLESS.wave * w * (w + 1) / 2 + s.kills - s.kills0, counts: !s.kid && s.diff !== 'easy' };
+    }
     return {
-      mode, free, tune, grade, undo, canUndo, send, score: () => (s.score || 0) + s.kills, mayCrown, links, linkBoost, hornsNear, rise, canRedraw, redraw, rule, scout: () => pk('skytter', 6, 'c'), afterWave: () => s.wave + 2 > last && !s.endless ? null : groups(s.wave + 2), kingAt: (n, i) => kingOf(tune, n, last, i),
+      mode, free, tune, grade, undo, canUndo, send, lap, mayCrown, links, linkBoost, hornsNear, rise, canRedraw, redraw, rule, scout: () => pk('skytter', 6, 'c'), afterWave: () => s.wave + 2 > last && !s.endless ? null : groups(s.wave + 2), kingAt: (n, i) => kingOf(tune, n, last, i),
       s, map, onPath, stats, upCost, needsSpec, boostFor, unlocked, price, startLv, sunNeed, topLv, last, sellValue, towerAt, canBuild, build, upgrade, sell, canStart, startWave, sunrise, tick,
       nextWave: () => groups(s.wave + 1),
       // Oppgraderinger kjøpt midt i kampen gjelder med en gang: lag spillet på nytt fra save() etter dette
       retool(tech, build) { const was = s.tech || {}, up = k => (tech[k] || 0) - (was[k] || 0); s.gold += 25 * up('gold') + 10 * up('camp') + 20 * up('tra'); if (!has('life')) { const l = 3 * up('lives') + 2 * up('wat'); s.lives += l; s.life0 += l; } s.tech = { ...tech }; if (build) s.build = JSON.parse(JSON.stringify(build)); if (s.deck && !s.kid && !mode) for (const t of FIRST) if (TECH[t] && tech[t] && !was[t] && s.deck.length < s.slots && !s.deck.includes(t)) s.deck.push(t); return JSON.parse(JSON.stringify(s)); },
       setMode(id, m) { const t = s.towers.find(t => t.id === id); if (t) t.mode = m; },
-      keepGoing() { if (s.over === 'won') { s.over = null; s.endless = true; } },
+      keepGoing() { if (s.over === 'won') { s.over = null; s.endless = true; s.kills0 = s.kills; } },
       advance(sec) { acc = Math.min(acc + sec, 0.25); while (acc >= STEP) { tick(); acc -= STEP; } },
       owned: type => test || rule !== 'solo' && mine(type), reach, eyeFor, soulOf, moveHero, chase, dig, block, heroHp: () => s.hero ? heroHp() : 0, heroHit: () => heroHit(), heroRest, menHp, tal, heroNeed, power, kit, sunny, ult, inAura, pk, roadNear, wait, pickCard, xpRate, kindsFull,
       stars: all => { const k = s.lives / s.life0; return Math.min(all ? 3 : grade.stars, k >= 0.9 ? 3 : k >= 0.5 ? 2 : 1); },
@@ -1519,5 +1530,5 @@
     };
   }
   const MODES = ['first', 'strong', 'weak', 'full', 'near', 'heal'];
-  return { MORE, EXTRA, FIRST, IDLE, AID, PLAIN, nodeOf, towerOpen, towersOf, slotsOf, suggest, deckOf, MODES, DIFF, MODS, TOUGH, ENDLESS, bestRuns, treeSize, treeHas, BONUS, mapOf, isBonus, KINGS, kingOf, LINK, STACK, POOL, LASER, WARD, PULSE, OUTER, endless, pathCost, ON, OIL, EMBER, HEROES, heroOpen, heroXp, GOOD, matchOf, goodFor, CROWD, HEALERS, MOOD, HERO, DIGS, POWERS, KITS, OLDKIT, SUNS, CHALLENGES, CARDS, RISKS, RISK_XP, HEAL_R, SEE_R, PATH, heroPts, heroLevel, heroWay, heroCost, heroSpent, heroFull, gloryN, gloryOf, GLORY, talentsOpen, starXp, challengeXp, create, MAPS, TOWERS, FOES, LEVELS, SPECS, SPEC_LV, COLS, ROWS, TECH, needOf, techCost, techMet, techOpen, techSpent, upgradeProgress, moreMaps, mergeProgress, openTo, gemsFor, firstWin, keyOf, roundOpen, openTo2, STEP };
+  return { MORE, EXTRA, FIRST, IDLE, AID, PLAIN, nodeOf, towerOpen, towersOf, slotsOf, suggest, deckOf, MODES, DIFF, MODS, TOUGH, ENDLESS, bestRuns, treeSize, treeHas, BONUS, mapOf, isBonus, KINGS, kingOf, LINK, STACK, POOL, LASER, WARD, PULSE, OUTER, runsOf, putRun, bestEnds, pathCost, ON, OIL, EMBER, HEROES, heroOpen, heroXp, GOOD, matchOf, goodFor, CROWD, HEALERS, MOOD, HERO, DIGS, POWERS, KITS, OLDKIT, SUNS, CHALLENGES, CARDS, RISKS, RISK_XP, HEAL_R, SEE_R, PATH, heroPts, heroLevel, heroWay, heroCost, heroSpent, heroFull, gloryN, gloryOf, GLORY, talentsOpen, starXp, challengeXp, create, MAPS, TOWERS, FOES, LEVELS, SPECS, SPEC_LV, COLS, ROWS, TECH, needOf, techCost, techMet, techOpen, techSpent, upgradeProgress, moreMaps, mergeProgress, openTo, gemsFor, firstWin, keyOf, roundOpen, openTo2, STEP };
 });
